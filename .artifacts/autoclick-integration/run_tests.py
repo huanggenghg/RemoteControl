@@ -214,12 +214,18 @@ original_op = shell('appops', 'get', 'com.lumostech.autoclick', 'SCHEDULE_EXACT_
 import re
 match = re.search(r'SCHEDULE_EXACT_ALARM: (\w+)', original_op)
 op_mode = match.group(1) if match else 'default'
+overlay_op = shell('appops', 'get', 'com.lumostech.autoclick', 'SYSTEM_ALERT_WINDOW')
+overlay_match = re.search(r'SYSTEM_ALERT_WINDOW: (\w+)', overlay_op)
+overlay_mode = overlay_match.group(1) if overlay_match else 'default'
 (OUT / f'{LABEL}-original-alarm.txt').write_text(shell('dumpsys', 'alarm'))
 original_display = {key: shell('settings', '--user', '0', 'get', 'system', key)
                     for key in ('font_scale', 'accelerometer_rotation', 'user_rotation')}
 original = {key: shell('settings', '--user', '0', 'get', 'secure', key)
             for key in ('enabled_accessibility_services', 'accessibility_enabled')}
-(OUT / 'backup-settings.json').write_text(json.dumps(dict(settings=original, display_settings=original_display, exact_alarm_op=op_mode, exact_alarm_op_raw=original_op, exact_alarm_has_override=match is not None and op_mode != "default")))
+settings_backup = dict(settings=original, display_settings=original_display,
+                       exact_alarm_op=op_mode, overlay_op=overlay_mode, exact_alarm_op_raw=original_op,
+                       exact_alarm_has_override=match is not None and op_mode != 'default')
+(OUT / 'backup-settings.json').write_text(json.dumps(settings_backup))
 backup = snapshot_app()
 (OUT / 'backup-app.tar').write_bytes(backup)
 (OUT / 'active-backup-label.txt').write_text(LABEL + '\n')
@@ -245,7 +251,8 @@ try:
                          ('autoclick/build/outputs/apk/androidTest/debug/autoclick-debug-androidTest.apk', 'com.lumostech.autoclick.test')]:
         ensure_installed(apk, package)
     shell('appops', 'set', 'com.lumostech.autoclick', 'SCHEDULE_EXACT_ALARM', 'allow')
-    screenshot_names = ['failure-execution', 'service-status', 'trial-result', 'quick-scheduled', 'gate-enable', 'gate-connecting', 'gate-reconnect', 'task-status', 'recovery-help', 'task-large-font', 'task-landscape', 'edit-normal', 'edit-disabled', 'edit-error', 'edit-large-font', 'edit-landscape', 'edit-result', 'edit-permission', 'edit-regranted']
+    shell('appops', 'set', 'com.lumostech.autoclick', 'SYSTEM_ALERT_WINDOW', 'allow')
+    screenshot_names = ['failure-execution', 'service-status', 'trial-result', 'quick-scheduled', 'gate-enable', 'gate-connecting', 'gate-reconnect', 'gate-alarm', 'task-status', 'recovery-help', 'task-large-font', 'task-landscape', 'edit-normal', 'edit-disabled', 'edit-error', 'edit-large-font', 'edit-landscape', 'edit-result', 'edit-regranted']
     shell('rm', '-f', *['/sdcard/autoclick-' + name + '.png' for name in screenshot_names])
     command = ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class', CLASSES,
                '-e', 'quickSchedule', 'true', '-e', 'uiScreenshots', 'true',
@@ -367,7 +374,8 @@ finally:
         assert files(restored) == original_files, 'Restored application files differ'
     except Exception as error:
         restore_errors.append(str(error))
-    actions = [lambda: shell('appops', 'set', 'com.lumostech.autoclick', 'SCHEDULE_EXACT_ALARM', op_mode)]
+    actions = [lambda: shell('appops', 'set', 'com.lumostech.autoclick', 'SCHEDULE_EXACT_ALARM', op_mode),
+               lambda: shell('appops', 'set', 'com.lumostech.autoclick', 'SYSTEM_ALERT_WINDOW', overlay_mode)]
     for namespace, values in [('system', original_display), ('secure', original)]:
         for key, value in values.items():
             args = ['settings', '--user', '0', 'delete', namespace, key] if value == 'null' else ['settings', '--user', '0', 'put', namespace, key, value]
@@ -410,6 +418,8 @@ finally:
     restored_op = shell('appops', 'get', 'com.lumostech.autoclick', 'SCHEDULE_EXACT_ALARM')
     restored_match = re.search(r'SCHEDULE_EXACT_ALARM: (\w+)', restored_op)
     assert (restored_match.group(1) if restored_match else 'default') == op_mode
+    restored_overlay = re.search(r'SYSTEM_ALERT_WINDOW: (\w+)', shell('appops', 'get', 'com.lumostech.autoclick', 'SYSTEM_ALERT_WINDOW'))
+    assert (restored_overlay.group(1) if restored_overlay else 'default') == overlay_mode
     for key, value in original.items():
         assert shell('settings', '--user', '0', 'get', 'secure', key) == value
     for key, value in original_display.items():

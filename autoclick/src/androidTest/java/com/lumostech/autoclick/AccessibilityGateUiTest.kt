@@ -80,46 +80,56 @@ class AccessibilityGateUiTest {
     }
 
     @Test fun disabledServiceAutomaticallyBlocksHome() {
-        ActivityScenario.launch(MainActivity::class.java).use {
-            waitFor("请先开启 AutoClick 无障碍服务")
-            compose.onNodeWithText("开始录制").assertDoesNotExist()
-            capture("gate-enable")
-            shell("input tap 20 200")
-            waitFor("请先开启 AutoClick 无障碍服务")
+        val originalOverlay = Regex("SYSTEM_ALERT_WINDOW: (\\w+)")
+            .find(shell("appops get ${context.packageName} SYSTEM_ALERT_WINDOW"))?.groupValues?.get(1) ?: "default"
+        try {
+            shell("appops set ${context.packageName} SYSTEM_ALERT_WINDOW deny")
+            ActivityScenario.launch(MainActivity::class.java).use {
+                waitFor("请开启所需权限")
+                waitFor("开启无障碍服务")
+                compose.onNodeWithText("悬浮窗用于显示录制和停止按钮。").assertExists()
+                compose.onNodeWithText("开始录制").assertDoesNotExist()
+                capture("gate-enable")
+                shell("input tap 20 200")
+                waitFor("开启无障碍服务")
+            }
+        } finally {
+            shell("appops set ${context.packageName} SYSTEM_ALERT_WINDOW $originalOverlay")
         }
     }
 
-    @Test fun exitKeepsSavedTaskAndDraft() {
+    @Test fun blockedGateKeepsSavedTaskAndDraft() {
         val store = ClickTaskStore(context)
         val task = ClickTask("gate-exit", 9, 0, (1..7).toSet(), listOf(ClickCounterPoint(300f, 300f, 0)), enabled = false)
         assertTrue(store.save(task))
         ClickSequenceStore(context).save(task.points)
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitFor("请先开启 AutoClick 无障碍服务")
-            compose.onNodeWithText("退出应用").performClick()
-            compose.waitUntil(3_000) { scenario.state == Lifecycle.State.DESTROYED }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("开启无障碍服务")
+            compose.onNodeWithText("修改时间").assertDoesNotExist()
         }
         assertEquals(task, store.load())
         assertEquals(task.points, ClickSequenceStore(context).load())
     }
 
-    @Test fun backExitsInsteadOfBypassingGate() {
+    @Test fun backKeepsThePermissionDialogOpen() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitFor("请先开启 AutoClick 无障碍服务")
+            waitFor("开启无障碍服务")
             shell("input keyevent KEYCODE_BACK")
-            compose.waitUntil(3_000) { scenario.state == Lifecycle.State.DESTROYED }
+            waitFor("开启无障碍服务")
+            assertEquals(Lifecycle.State.RESUMED, scenario.state)
+            compose.onNodeWithText("开始录制").assertDoesNotExist()
         }
     }
 
     @Test fun settingsReturnRechecksAndOpensHomeOnlyAfterConnection() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitFor("请先开启 AutoClick 无障碍服务")
-            compose.onNodeWithText("去开启").performClick()
+            waitFor("开启无障碍服务")
+            compose.onNodeWithText("开启无障碍服务").performClick()
             compose.waitUntil(5_000) { automation.rootInActiveWindow?.packageName?.toString() == "com.android.settings" }
             enableService()
             shell("input keyevent KEYCODE_BACK")
             waitFor("开始录制", 10_000)
-            compose.onNodeWithText("退出应用").assertDoesNotExist()
+            compose.onNodeWithText("请开启所需权限").assertDoesNotExist()
         }
     }
 
@@ -141,7 +151,7 @@ class AccessibilityGateUiTest {
                 instrumentation.runOnMainSync { AccessibilityCoreService.accessibilityCoreService = service }
             }
             waitFor("开始录制")
-            compose.onNodeWithText("去设置").assertDoesNotExist()
+            compose.onNodeWithText("去无障碍设置").assertDoesNotExist()
         }
     }
 
@@ -150,7 +160,7 @@ class AccessibilityGateUiTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             waitFor("开始录制")
             disableService()
-            waitFor("请先开启 AutoClick 无障碍服务")
+            waitFor("开启无障碍服务")
             compose.onNodeWithText("开始录制").assertDoesNotExist()
         }
     }

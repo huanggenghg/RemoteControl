@@ -18,13 +18,13 @@ class ConfirmEventHandler(
     private val binding: LayoutConfirmBinding,
     private val scope: CoroutineScope,
     private val controller: ClickTaskController,
-    private val onTimingPermissionRequired: () -> Unit = {},
+    private val requirePermissions: () -> Boolean,
     private val recoveryViewModel: LegacyTaskRecoveryViewModel? = null
 ) {
     private var saving = false
 
     fun onConfirmClick(view: View) {
-        if (saving || recoveryViewModel?.busy == true) return
+        if (saving || recoveryViewModel?.busy == true || !requirePermissions()) return
         val selection = binding.readScheduleSelection()
         selection.validationError?.let { binding.showScheduleError(it); return }
         binding.showScheduleError(null)
@@ -76,7 +76,7 @@ class ConfirmEventHandler(
                 ViewModelMain.isShowCustomFloatWindow.value = false
                 Toast.makeText(view.context, if (result == ClickTaskSaveResult.ENABLED)
                     "任务已保存，须在计划时间后 5 秒内开始" else "任务已保存，开启定时权限后请启用", Toast.LENGTH_LONG).show()
-                if (result == ClickTaskSaveResult.SAVED_NEEDS_PERMISSION) onTimingPermissionRequired()
+                if (result == ClickTaskSaveResult.SAVED_NEEDS_PERMISSION) requirePermissions()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -90,7 +90,7 @@ class ConfirmEventHandler(
     }
 
     fun onCancelClick(view: View) {
-        if (saving || recoveryViewModel?.busy == true) return
+        if (saving || recoveryViewModel?.busy == true || !requirePermissions()) return
         recoveryViewModel?.session?.let {
             if (recoveryViewModel.busy) return
             val selection = binding.readScheduleSelection()

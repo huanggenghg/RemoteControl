@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.databinding.DataBindingUtil
 import com.lumostech.autoclick.ClickTask
 import com.lumostech.autoclick.R
 import com.lumostech.autoclick.databinding.LayoutConfirmBinding
@@ -36,7 +37,8 @@ fun EditScheduleDialog(task: ClickTask, saving: Boolean, saveError: String?,
                 }
             }.root
         }, update = { view ->
-            LayoutConfirmBinding.bind(view).apply {
+            // The factory already bound this layout when it inflated the view.
+            checkNotNull(DataBindingUtil.getBinding<LayoutConfirmBinding>(view)).apply {
                 dialogTitle.text = "修改任务时间"
                 dialogMessage.text = view.context.getString(R.string.schedule_saved_points, task.points.size)
                 setScheduleTimeZone(task.timeZoneId, warnIfChanged = true)

@@ -16,6 +16,8 @@ actual=call('exec-out','run-as','com.lumostech.autoclick','tar','-cf','-',*paths
 assert files(actual)==original,'Application file restoration mismatch'
 errors=[]
 actions=[['appops','set','com.lumostech.autoclick','SCHEDULE_EXACT_ALARM',settings['exact_alarm_op']]]
+if 'overlay_op' in settings:
+ actions.append(['appops', 'set', 'com.lumostech.autoclick', 'SYSTEM_ALERT_WINDOW', settings['overlay_op']])
 for ns,vs in [('system',settings['display_settings']),('secure',settings['settings'])]:
  for k,v in vs.items():actions.append(['settings','--user','0',*(['delete',ns,k] if v=='null' else ['put',ns,k,v])])
 for action in actions:
@@ -33,6 +35,10 @@ else:
 assert old.get('task')==new.get('task'),'Saved task changed'
 for k in ['consumed_at','execution_record','closed_at']:assert old.get(k)==new.get(k),k
 op=shell('appops','get','com.lumostech.autoclick','SCHEDULE_EXACT_ALARM');m=re.search(r'SCHEDULE_EXACT_ALARM: (\w+)',op);assert (m.group(1) if m else 'default')==settings['exact_alarm_op']
+if 'overlay_op' in settings:
+ overlay_op = shell('appops', 'get', 'com.lumostech.autoclick', 'SYSTEM_ALERT_WINDOW')
+ overlay_match = re.search(r'SYSTEM_ALERT_WINDOW: (\w+)', overlay_op)
+ assert (overlay_match.group(1) if overlay_match else 'default') == settings['overlay_op']
 for ns,vs in [('system',settings['display_settings']),('secure',settings['settings'])]:
  for k,v in vs.items():assert shell('settings','--user','0','get',ns,k)==v,k
 (out/'interrupted-ui5-restore.txt').write_text('App files, saved task and accessibility settings restored and verified after turn interruption.\n')

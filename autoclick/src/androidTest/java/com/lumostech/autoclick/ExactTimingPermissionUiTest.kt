@@ -66,13 +66,14 @@ class ExactTimingPermissionUiTest {
             "lost" -> {
                 assertFalse(AndroidClickAlarmPlatform(f.context).canSchedule())
                 ActivityScenario.launch(MainActivity::class.java).use {
-                    waitText("定时权限未开启")
-                    compose.onNodeWithText("启用任务").performScrollTo().performClick()
-                    waitText("开启定时权限")
-                    compose.onNodeWithText("暂不").performClick()
-                    compose.onNodeWithText("5 秒后试运行").performScrollTo().assertIsEnabled()
+                    waitText("开启闹钟和提醒")
+                    compose.onNodeWithText("修改时间").assertDoesNotExist()
+                    compose.onNodeWithText("开始录制").assertDoesNotExist()
+                    compose.onNodeWithText("5 秒后试运行").assertDoesNotExist()
+                    f.shell("input keyevent KEYCODE_BACK")
+                    waitText("开启闹钟和提醒")
                     assertFalse(f.store.load()!!.enabled); assertNull(f.store.alarmState()!!.next)
-                    editWithoutEnabling("edit-permission")
+                    f.shell("screencap -p /sdcard/autoclick-gate-alarm.png")
                 }
             }
             "granted" -> {

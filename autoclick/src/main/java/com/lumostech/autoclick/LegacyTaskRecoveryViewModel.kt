@@ -1,7 +1,6 @@
 package com.lumostech.autoclick
 
 import android.app.Application
-import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -200,9 +199,10 @@ class LegacyTaskRecoveryViewModel internal constructor(application: Application,
         }
     }
     private fun requireReady(): AccessibilityCoreService {
-        val app = getApplication<Application>()
-        check(ClickServiceConnection.readiness(app) == ClickServiceReadiness.CONNECTED) { "无障碍服务未连接，请恢复后再操作" }
-        check(Settings.canDrawOverlays(app)) { "请先开启悬浮窗权限，再返回继续恢复" }
+        val permissions = AppPermissions.read(getApplication<Application>())
+        check(permissions.service == ClickServiceReadiness.CONNECTED) { "无障碍服务未连接，请恢复后再操作" }
+        check(permissions.overlay) { "请先开启悬浮窗权限，再返回继续恢复" }
+        check(permissions.exactTiming) { "请先开启闹钟和提醒权限，再返回继续恢复" }
         check(!ClickExecutionSession.state.value.active) { "任务正在准备或执行，请结束后再恢复" }
         return checkNotNull(AccessibilityCoreService.accessibilityCoreService)
     }

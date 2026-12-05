@@ -44,6 +44,7 @@ internal class ClickExecutionOverlay(private val service: AccessibilityCoreServi
     }
 
     fun show(task: ClickTask): Boolean {
+        if (!AppPermissions.read(service).granted) return false
         val protection = task.protection ?: return false
         val width = dp(200).coerceAtMost(protection.width)
         val height = dp(88)
@@ -60,6 +61,7 @@ internal class ClickExecutionOverlay(private val service: AccessibilityCoreServi
     } == true
 
     fun failureAt(point: ClickCounterPoint): String? {
+        if (!AppPermissions.read(service).granted) return "AutoClick 所需权限不可用"
         if (!view.isAttachedToWindow || view.width == 0 || view.height == 0 || view.visibility != View.VISIBLE) {
             return "停止按钮不可用"
         }

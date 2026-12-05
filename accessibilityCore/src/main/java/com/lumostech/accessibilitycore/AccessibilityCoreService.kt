@@ -99,6 +99,10 @@ class AccessibilityCoreService : AccessibilityService(), AccessibilityBaseEvent,
      * 打开关闭的订�?
      */
     private fun initObserve() {
+        ViewModelMain.recordedPointCount.observe(this) {
+            // Invalidate the counter itself so its cached drawing is refreshed.
+            floatRootView?.getChildAt(0)?.invalidate()
+        }
         ViewModelMain.isShowFloatWindow.observe(this, {
             if (it) {
                 if (floatRootView == null) {

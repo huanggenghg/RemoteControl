@@ -3,7 +3,11 @@ package com.lumostech.autoclick
 import android.app.UiAutomation
 import android.content.Intent
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.graphics.Rect
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Button
@@ -345,7 +349,7 @@ class GestureIntegrationTest {
     }
 
     @Test
-    fun tappingRecordingOverlayCapturesUnderlyingTargetApplication() {
+    fun draggingThenTappingRecordingOverlayCapturesItsFinalPosition() {
         ActivityScenario.launch(MainActivity::class.java).use {
             context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             val service = AccessibilityCoreService.accessibilityCoreService!!
@@ -359,21 +363,48 @@ class GestureIntegrationTest {
             assertTrue("Settings target must be foreground before recording", targetReady)
             instrumentation.runOnMainSync { ViewModelMain.isShowFloatWindow.value = true }
             instrumentation.waitForIdleSync()
-            val bounds = Rect()
-            val overlayEnd = System.currentTimeMillis() + 5_000
-            while (bounds.isEmpty && System.currentTimeMillis() < overlayEnd) {
+            fun overlayBounds(): Rect = Rect().also { bounds ->
                 instrumentation.runOnMainSync {
-                    service.windows.firstOrNull { window -> window.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }
+                    service.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }
                         ?.getBoundsInScreen(bounds)
                 }
-                if (bounds.isEmpty) Thread.sleep(100)
             }
-            assertFalse("Recording overlay must become accessible before tapping", bounds.isEmpty)
-            shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
+            awaitCondition("Recording overlay must become accessible", 5_000) { !overlayBounds().isEmpty }
+            val start = overlayBounds()
+            val step = 3 * ViewConfiguration.get(context).scaledTouchSlop
+            val moved = Rect(start).apply { offset(step, -step) }
+            val released = Rect(start).apply { offset(2 * step, step) }
+            val downX = (start.left + start.width() / 3).toFloat()
+            val downY = (start.top + start.height() / 3).toFloat()
+            val downTime = SystemClock.uptimeMillis()
+            fun touch(action: Int, dx: Int, dy: Int) {
+                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action,
+                    downX + dx, downY + dy, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+                try {
+                    assertTrue("Touch event $action must be dispatched", automation.injectInputEvent(event, true))
+                } finally {
+                    event.recycle()
+                }
+            }
+
+            touch(MotionEvent.ACTION_DOWN, 0, 0)
+            try {
+                touch(MotionEvent.ACTION_MOVE, step, -step)
+                awaitCondition("Recording overlay must move while the finger is down", 5_000) { overlayBounds() == moved }
+            } finally {
+                touch(MotionEvent.ACTION_UP, 2 * step, step)
+            }
+            awaitCondition("Recording overlay must apply the release coordinates", 5_000) { overlayBounds() == released }
+            assertTrue("Dragging must not record a tap", service.getRecordedClickPoints().isEmpty())
+
+            shell("input tap ${released.centerX()} ${released.centerY()}")
             val recordedEnd = System.currentTimeMillis() + 5_000
             while (service.getRecordedClickPoints().isEmpty() && System.currentTimeMillis() < recordedEnd) Thread.sleep(100)
             assertEquals(listOf("com.android.settings"), service.getRecordedProtection()?.packages)
-            assertEquals(1, service.getRecordedClickPoints().size)
+            val points = service.getRecordedClickPoints()
+            assertEquals(1, points.size)
+            assertEquals(released.exactCenterX(), points.single().x, 0f)
+            assertEquals(released.exactCenterY(), points.single().y, 0f)
         }
     }
 

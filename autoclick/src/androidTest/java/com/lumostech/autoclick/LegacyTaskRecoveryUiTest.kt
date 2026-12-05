@@ -206,13 +206,15 @@ class LegacyTaskRecoveryUiTest {
     @Test fun deniedOverlayPermissionDoesNotClearOriginalOrDraft() {
         val draft = ClickSequenceStore(context).loadSnapshot()
         shell("appops set ${context.packageName} SYSTEM_ALERT_WINDOW deny")
-        compose.onNodeWithText("重新录制").performScrollTo().performClick()
-        compose.onNodeWithText("开始重新录制").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("开启悬浮窗").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("重新录制").assertDoesNotExist()
+        compose.onNodeWithText("开启悬浮窗").performClick()
         compose.waitUntil(5_000) { automation.rootInActiveWindow?.packageName?.toString() == "com.android.settings" }
         assertEquals(source, store.load())
         assertEquals(draft, ClickSequenceStore(context).loadSnapshot())
         assertNull(LegacyTaskRecoveryStore(context).load())
         shell("input keyevent KEYCODE_BACK")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("开启悬浮窗").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun failedSaveRetainsOriginalAndDraftForAConfirmedRetry() {

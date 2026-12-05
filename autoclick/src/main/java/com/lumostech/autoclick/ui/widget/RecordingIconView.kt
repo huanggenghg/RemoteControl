@@ -1,12 +1,17 @@
 package com.lumostech.autoclick.ui.widget
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.util.AttributeSet
 import android.util.TypedValue
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.lumostech.accessibilitycore.ClickCounterIconView
+import com.lumostech.accessibilitycore.ViewModelMain
+import com.lumostech.autoclick.AppPermissions
+import com.lumostech.autoclick.MainActivity
 import com.lumostech.autoclick.R
 import kotlin.math.min
 
@@ -20,6 +25,21 @@ class RecordingIconView @JvmOverloads constructor(
 
     init {
         contentDescription = "录制按钮：轻点记录位置，长按设置定时任务"
+    }
+
+    override fun updateClickCountView() {
+        if (AppPermissions.read(context).granted) {
+            super.updateClickCountView()
+            return
+        }
+        try {
+            context.startActivity(Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        } catch (error: SecurityException) {
+            Toast.makeText(context, "请打开 AutoClick 检查所需权限", Toast.LENGTH_LONG).show()
+        } finally {
+            ViewModelMain.isShowFloatWindow.value = false
+        }
     }
 
     override fun onDraw(canvas: Canvas) {

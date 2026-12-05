@@ -2,7 +2,7 @@ package com.lumostech.autoclick
 
 import android.content.SharedPreferences
 import android.content.Intent
-import android.os.Build
+import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
@@ -10,7 +10,6 @@ import android.view.LayoutInflater
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,8 +18,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.ViewModelProvider
-import com.lumostech.autoclick.ui.AccessibilityGateDialog
-import com.lumostech.autoclick.ui.ExactTimingPermissionDialog
+import com.lumostech.autoclick.ui.PermissionGateDialog
 import com.lumostech.accessibilitybase.utils.Logger
 import com.lumostech.accessibilitycore.*
 import com.lumostech.autoclick.ui.EditScheduleDialog
@@ -48,18 +46,16 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
     private var foreground by mutableStateOf(false)
     private var pointCount by mutableIntStateOf(0)
     private var busy by mutableStateOf(false)
-    private var timingPrompt by mutableStateOf(false)
-    private var serviceReadiness by mutableStateOf(ClickServiceReadiness.DISABLED)
+    private var permissions by mutableStateOf<AppPermissions?>(null)
     private lateinit var editViewModel: EditScheduleViewModel
     private lateinit var gateViewModel: AccessibilityGateViewModel
     private lateinit var recoveryViewModel: LegacyTaskRecoveryViewModel
     private var recoveryPrompt by mutableStateOf(false)
-    private var recoveryPermissionHint by mutableStateOf<String?>(null)
     private var storageUnconfirmed by mutableStateOf(false)
-    private var pendingRecoverySourceId: String? = null
-    private var pendingRecoveryResume = false
     private var confirmBinding: LayoutConfirmBinding? = null
     private var gatePhase by mutableStateOf(AccessibilityGatePhase.CHECKING)
+    private val permissionsReady: Boolean
+        get() = gatePhase == AccessibilityGatePhase.READY && permissions?.granted == true
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshTask() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,8 +67,6 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
         gateViewModel = ViewModelProvider(this)[AccessibilityGateViewModel::class.java]
         editViewModel = ViewModelProvider(this)[EditScheduleViewModel::class.java]
         recoveryViewModel = ViewModelProvider(this)[LegacyTaskRecoveryViewModel::class.java]
-        pendingRecoverySourceId = savedInstanceState?.getString("pendingRecoverySourceId")
-        pendingRecoveryResume = savedInstanceState?.getBoolean("pendingRecoveryResume") ?: false
         store.observe(preferenceListener)
         refreshTask()
         lifecycleScope.launch {
@@ -106,10 +100,7 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
                 while (true) {
                     refreshGate()
                     recoveryViewModel.retryConfirmation()
-                    if (gatePhase == AccessibilityGatePhase.READY) {
-                        handleConfigureIntent()
-                        continuePendingRecovery()
-                    }
+                    if (permissionsReady) handleConfigureIntent()
                     delay(500)
                 }
             }
@@ -120,11 +111,12 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
             AutoclickTheme {
                 val runState by ClickExecutionSession.state.collectAsState()
                 var trialCandidate by remember { mutableStateOf<ClickTask?>(null) }
-                LaunchedEffect(gatePhase) { if (gatePhase != AccessibilityGatePhase.READY) trialCandidate = null }
-                LaunchedEffect(gatePhase, task?.id, presentation.editingBlocked, editViewModel.saving) {
+                val ready = permissionsReady
+                LaunchedEffect(ready) { if (!ready) trialCandidate = null }
+                LaunchedEffect(ready, task?.id, presentation.editingBlocked, editViewModel.saving) {
                     val candidate = editViewModel.candidate
                     if (candidate != null && !editViewModel.saving &&
-                        (gatePhase != AccessibilityGatePhase.READY || candidate.id != task?.id || presentation.editingBlocked)) {
+                        (!ready || candidate.id != task?.id || presentation.editingBlocked)) {
                         editViewModel.dismiss("任务状态已变化，请重新打开时间设置")
                     }
                 }
@@ -135,9 +127,9 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
                         refreshTask()
                     }
                 }
-                if (gatePhase != AccessibilityGatePhase.READY) {
+                if (!ready) {
                     if (foreground) {
-                        AccessibilityGateDialog(gatePhase, ::openAccessibilitySettings, ::finish,
+                        PermissionGateDialog(gatePhase, permissions, ::openAccessibilitySettings, ::openOverlaySettings, ::openTimingSettings,
                             onPrivacy = { startActivity(LocalInfoActivity.intent(this@MainActivity)) },
                             onHelp = { startActivity(LocalInfoActivity.intent(this@MainActivity, guide = true)) })
                     }
@@ -150,15 +142,10 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
                     presentation = presentation,
                     busy = busy || editViewModel.saving || recoveryViewModel.busy,
                     runState = runState,
-                    serviceReadiness = serviceReadiness,
-                    onAccessibilitySettings = ::openAccessibilitySettings,
                     onRecord = ::showRecording,
                     onToggleTask = { if (allowed(if (presentation.scheduledEnabled) ClickTaskAction.DISABLE else ClickTaskAction.ENABLE)) task?.let { mutateTask {
-                        val enabling = !presentation.scheduledEnabled
-                        controller.setEnabled(enabling)
-                        if (enabling && !AndroidClickAlarmPlatform(this@MainActivity).canSchedule()) requestTimingPermission()
+                        controller.setEnabled(!presentation.scheduledEnabled)
                     } } },
-                    onTimingSettings = ::requestTimingPermission,
                     onDeleteTask = { if (allowed(ClickTaskAction.DELETE)) mutateTask { controller.delete() } },
                     onTrial = { if (allowed(ClickTaskAction.TRIAL)) trialCandidate = task },
                     onEmergencyStop = { ClickExecutionSession.emergencyStop(this@MainActivity) },
@@ -166,15 +153,15 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
                         if (allowed(ClickTaskAction.EDIT_TIME)) task?.let { editViewModel.open(it) }
                     },
                     recoverySession = recoveryViewModel.session,
-                    recoveryError = recoveryViewModel.error ?: recoveryPermissionHint,
+                    recoveryError = recoveryViewModel.error,
                     storageUnconfirmed = storageUnconfirmed || recoveryViewModel.storageUnconfirmed,
                     onRecover = { if (allowed(ClickTaskAction.RECOVER)) recoveryPrompt = true },
-                    onPauseRecovery = { recoveryViewModel.pause() },
+                    onPauseRecovery = { if (requireReady()) recoveryViewModel.pause() },
                     onPrivacy = { startActivity(LocalInfoActivity.intent(this@MainActivity)) },
                     onHelp = { startActivity(LocalInfoActivity.intent(this@MainActivity, guide = true)) }
                 )
                 if (recoveryPrompt) LegacyTaskRecoveryDialog(recoveryViewModel.session != null,
-                    onDismiss = { recoveryPrompt = false; pendingRecoverySourceId = null },
+                    onDismiss = { recoveryPrompt = false },
                     onBegin = { recoveryPrompt = false; requestRecovery(resume = false) },
                     onResume = { recoveryPrompt = false; requestRecovery(resume = true) })
                 editViewModel.candidate?.let { candidate ->
@@ -184,8 +171,6 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
                             if (requireReady()) editViewModel.save(controller, hour, minute, days)
                         })
                 }
-                if (timingPrompt && foreground) ExactTimingPermissionDialog(
-                    onSettings = { timingPrompt = false; openTimingSettings() }, onDismiss = { timingPrompt = false })
                 trialCandidate?.let { candidate ->
                     AlertDialog(
                         onDismissRequest = { trialCandidate = null },
@@ -197,7 +182,7 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
                                 if (!requireReady()) return@TextButton
                                 if (!ClickExecutionSession.startTrial(this@MainActivity, candidate)) {
                                     refreshGate()
-                                    if (gatePhase == AccessibilityGatePhase.READY)
+                                    if (permissionsReady)
                                         Toast.makeText(this@MainActivity, "无法开始试运行，请查看执行状态", Toast.LENGTH_LONG).show()
                                 }
                             }) { Text("开始 5 秒倒计时") }
@@ -218,8 +203,7 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
     }
 
     private fun handleConfigureIntent() {
-        if (!requireReady()) return
-        if (intent.getBooleanExtra(AccessibilityCoreService.CONFIGURE_CLICKS, false)) {
+        if (intent.getBooleanExtra(AccessibilityCoreService.CONFIGURE_CLICKS, false) && requireReady()) {
             intent.removeExtra(AccessibilityCoreService.CONFIGURE_CLICKS)
             onPointLongClick()
         }
@@ -256,45 +240,25 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
             refreshGate()
             return
         }
-        FloatWindowUtils.checkSuspendedWindowPermission(this) {
-            if (!reset && service.getRecordedSnapshot().sessionId != null) {
-                Toast.makeText(this, "这是恢复录制草稿，请进入恢复，或清空后开始新录制", Toast.LENGTH_LONG).show()
-                return@checkSuspendedWindowPermission
-            }
-            service.enableProtectedRecording()
-            if (reset) service.startRecording()
-            ViewModelMain.isShowFloatWindow.value = true
+        if (!reset && service.getRecordedSnapshot().sessionId != null) {
+            Toast.makeText(this, "这是恢复录制草稿，请进入恢复，或清空后开始新录制", Toast.LENGTH_LONG).show()
+            return
         }
+        service.enableProtectedRecording()
+        if (reset) service.startRecording()
+        ViewModelMain.isShowFloatWindow.value = true
     }
 
     private fun allowed(action: ClickTaskAction): Boolean = requireReady() && !storageUnconfirmed &&
         taskActionState(task, action, busy || editViewModel.saving || recoveryViewModel.busy,
             ClickExecutionSession.state.value.active || presentation.editingBlocked,
-            serviceReadiness == ClickServiceReadiness.CONNECTED, recoveryViewModel.session != null).enabled
+            connected = true, recordingRecovery = recoveryViewModel.session != null).enabled
 
     private fun requestRecovery(resume: Boolean) {
-        val source = task ?: return
-        pendingRecoverySourceId = source.id
-        pendingRecoveryResume = resume
-        recoveryPermissionHint = null
-        if (!Settings.canDrawOverlays(this)) {
-            recoveryPermissionHint = "需要悬浮窗权限。原任务和录制草稿已保留，开启后返回继续。"
-            FloatWindowUtils.checkSuspendedWindowPermission(this) { continuePendingRecovery() }
-        } else continuePendingRecovery()
-    }
-
-    private fun continuePendingRecovery() {
-        val expected = pendingRecoverySourceId ?: return
-        if (busy || recoveryViewModel.busy || editViewModel.saving || !Settings.canDrawOverlays(this) || !requireReady()) return
         refreshTask()
-        val source = task
-        pendingRecoverySourceId = null
-        if (storageUnconfirmed || source?.id != expected) {
-            recoveryPermissionHint = "原任务已变化，请重新进入恢复"
-            return
-        }
-        recoveryPermissionHint = null
-        if (pendingRecoveryResume) recoveryViewModel.resume(source) else recoveryViewModel.begin(source)
+        if (!allowed(ClickTaskAction.RECOVER)) return
+        val source = task ?: return
+        if (resume) recoveryViewModel.resume(source) else recoveryViewModel.begin(source)
     }
 
     private fun mutateTask(action: suspend () -> Unit) {
@@ -327,7 +291,7 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
             session?.days ?: task?.days ?: emptySet()) { selection ->
             if (session != null) recoveryViewModel.updateTime(selection.hour, selection.minute, selection.days)
         }
-        val handler = ConfirmEventHandler(binding, lifecycleScope, controller, ::requestTimingPermission, recoveryViewModel)
+        val handler = ConfirmEventHandler(binding, lifecycleScope, controller, ::requireReady, recoveryViewModel)
         binding.confirm.setOnClickListener(handler::onConfirmClick)
         binding.cancel.setOnClickListener(handler::onCancelClick)
         confirmBinding = binding
@@ -346,12 +310,6 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
         binding.setScheduleBusy(recoveryViewModel.busy, saveAllowed = !storageUnconfirmed)
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        outState.putString("pendingRecoverySourceId", pendingRecoverySourceId)
-        outState.putBoolean("pendingRecoveryResume", pendingRecoveryResume)
-        super.onSaveInstanceState(outState)
-    }
-
     override fun onResume() {
         super.onResume()
         foreground = true
@@ -367,39 +325,46 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
     }
 
     private fun refreshGate() {
-        serviceReadiness = ClickServiceConnection.readiness(this)
-        gatePhase = gateViewModel.gate.update(serviceReadiness, SystemClock.elapsedRealtime())
+        val checked = AppPermissions.read(this)
+        permissions = checked
+        gatePhase = gateViewModel.gate.update(checked.service, SystemClock.elapsedRealtime())
+        if (!permissionsReady) {
+            recoveryPrompt = false
+            if (ViewModelMain.isShowFloatWindow.value == true) ViewModelMain.isShowFloatWindow.value = false
+            if (ViewModelMain.isShowCustomFloatWindow.value == true) ViewModelMain.isShowCustomFloatWindow.value = false
+        }
     }
 
     private fun requireReady(): Boolean {
         refreshGate()
-        return gatePhase == AccessibilityGatePhase.READY
-    }
-
-    private fun requestTimingPermission() {
-        if (foreground && gatePhase == AccessibilityGatePhase.READY) timingPrompt = true
+        return permissionsReady
     }
 
     private fun openTimingSettings() {
-        if (Build.VERSION.SDK_INT < 31) return
-        try { startActivity(exactTimingSettingsIntent(this)) }
-        catch (error: Exception) {
-            Logger.e("MainActivity", "Cannot open exact timing settings", error)
-            Toast.makeText(this, "请在系统设置中开启闹钟和提醒权限", Toast.LENGTH_LONG).show()
-        }
+        openPermissionSettings(exactTimingSettingsIntent(this), "闹钟和提醒")
+    }
+
+    private fun openOverlaySettings() {
+        openPermissionSettings(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.fromParts("package", packageName, null)), "悬浮窗")
     }
 
     private fun openAccessibilitySettings() {
         gateViewModel.gate.settingsOpened()
         gatePhase = AccessibilityGatePhase.CHECKING
-        try {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        } catch (e: Exception) {
-            Logger.e("MainActivity", "Cannot open accessibility settings", e)
+        if (!openPermissionSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), "无障碍服务")) {
             gateViewModel.gate.settingsReturned()
             refreshGate()
-            Toast.makeText(this, "无法打开系统设置，请手动进入无障碍设置", Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun openPermissionSettings(intent: Intent, permission: String): Boolean = try {
+        startActivity(intent)
+        true
+    } catch (error: Exception) {
+        Logger.e("MainActivity", "Cannot open permission settings", error)
+        Toast.makeText(this, "请在系统设置中为 AutoClick 开启${permission}", Toast.LENGTH_LONG).show()
+        false
     }
 
     override fun onDestroy() {
@@ -414,7 +379,7 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
         if (AccessibilityCoreService.onPointLongClickListener === this) {
             if (ViewModelMain.isShowCustomFloatWindow.value == true) {
                 ViewModelMain.isShowCustomFloatWindow.value = false
-                ViewModelMain.isShowFloatWindow.value = !recoveryViewModel.saving
+                ViewModelMain.isShowFloatWindow.value = permissionsReady && !recoveryViewModel.saving
             }
             AccessibilityCoreService.onPointLongClickListener = null
         }

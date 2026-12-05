@@ -72,10 +72,10 @@ class ClickTrialUiTest {
     }
 
     @Test
-    fun homeShowsConnectionStateAndSettingsEntry() {
+    fun homeReturnsAfterServiceReconnectWithoutASettingsButton() {
         val service = AccessibilityCoreService.accessibilityCoreService!!
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("无障碍已连接").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("无障碍已连接").assertIsDisplayed()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("录制点击").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("录制点击").assertIsDisplayed()
         try {
             compose.runOnIdle { AccessibilityCoreService.accessibilityCoreService = null }
             compose.waitUntil(5_000) { compose.onAllNodesWithText("正在连接服务").fetchSemanticsNodes().isNotEmpty() }
@@ -83,10 +83,9 @@ class ClickTrialUiTest {
         } finally {
             compose.runOnIdle { AccessibilityCoreService.accessibilityCoreService = service }
         }
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("无障碍已连接").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("录制点击").fetchSemanticsNodes().isNotEmpty() }
         captureUi("service-status")
-        compose.onNodeWithText("无障碍设置").performClick()
-        compose.waitUntil(5_000) { automation.rootInActiveWindow?.packageName?.toString() == "com.android.settings" }
+        compose.onNodeWithText("无障碍设置").assertDoesNotExist()
     }
 
     @Test

@@ -16,7 +16,6 @@ import com.lumostech.autoclick.ClickTaskPresentation
 import com.lumostech.autoclick.RecoveryHelp
 import com.lumostech.autoclick.ClickTask
 import com.lumostech.autoclick.ClickRunState
-import com.lumostech.autoclick.ClickServiceReadiness
 import com.lumostech.autoclick.ClickTaskAction
 import com.lumostech.autoclick.ClickTaskActionState
 import com.lumostech.autoclick.LegacyTaskRecoverySession
@@ -33,15 +32,12 @@ fun AutoclickScreen(
     presentation: ClickTaskPresentation,
     busy: Boolean,
     runState: ClickRunState,
-    serviceReadiness: ClickServiceReadiness,
-    onAccessibilitySettings: () -> Unit,
     onRecord: (Boolean) -> Unit,
     onToggleTask: () -> Unit,
     onDeleteTask: () -> Unit,
     onTrial: () -> Unit,
     onEditSchedule: () -> Unit,
     onEmergencyStop: () -> Unit,
-    onTimingSettings: () -> Unit = {},
     recoverySession: LegacyTaskRecoverySession? = null,
     recoveryError: String? = null,
     storageUnconfirmed: Boolean = false,
@@ -54,7 +50,7 @@ fun AutoclickScreen(
     fun action(which: ClickTaskAction): ClickTaskActionState = if (storageUnconfirmed)
         ClickTaskActionState(false, "保存状态未确认，请稍候重试")
     else taskActionState(task, which, busy, runState.active || presentation.editingBlocked,
-        serviceReadiness == ClickServiceReadiness.CONNECTED, recoverySession != null)
+        connected = true, recordingRecovery = recoverySession != null)
     Surface(color = colors.background, modifier = Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
             Column(
@@ -76,17 +72,6 @@ fun AutoclickScreen(
                     }
                 }
                 Text("记录点击，按计划重放。", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-
-                Panel {
-                    Text(serviceReadiness.title, style = MaterialTheme.typography.titleMedium,
-                        color = if (serviceReadiness == ClickServiceReadiness.CONNECTED) colors.primary else colors.error)
-                    Text(serviceReadiness.hint, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = onAccessibilitySettings, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("无障碍设置")
-                    }
-                    Text("强行停止应用后，请重新打开应用并检查任务，必要时重新启用。", color = colors.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall)
-                }
 
                 Panel {
                     SectionLabel("01", "录制点击")
@@ -146,9 +131,6 @@ fun AutoclickScreen(
                         Text(presentation.title, style = MaterialTheme.typography.titleMedium)
                         if (presentation.detail.isNotBlank()) {
                             Text(presentation.detail, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        if (presentation.timingPermissionRequired) {
-                            TextButton(onClick = onTimingSettings, modifier = Modifier.heightIn(min = 48.dp)) { Text("去开启") }
                         }
                         HorizontalDivider(color = colors.outlineVariant)
                         Text("最近结果", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)

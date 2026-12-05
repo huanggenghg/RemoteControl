@@ -74,7 +74,7 @@ open class ClickCounterIconView @JvmOverloads constructor(
     fun getClickPointList(): ArrayList<ClickCounterPoint> =
         ArrayList(AccessibilityCoreService.accessibilityCoreService?.getRecordedClickPoints().orEmpty())
 
-    fun updateClickCountView() {
+    open fun updateClickCountView() {
         (parent as? SmallWindowView)?.let { overlay ->
             val location = IntArray(2)
             overlay.getLocationOnScreen(location)
