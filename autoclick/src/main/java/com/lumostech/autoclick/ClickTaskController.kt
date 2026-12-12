@@ -13,19 +13,21 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.TimeZone
 import java.util.UUID
+import com.lumostech.autoclick.screenshot.ClickScreenshotRepository
 
 class ClickTaskController internal constructor(
     private val store: ClickTaskStore,
     private val platform: ClickAlarmPlatform,
     private val cancelLegacy: () -> Unit,
     private val clock: ClickClock = SystemClickClock,
-    private val canEdit: suspend () -> Boolean = { true }
+    private val canEdit: suspend () -> Boolean = { true },
+    private val screenshotRepository: ClickScreenshotRepository? = null
 ) {
     constructor(context: Context) : this(ClickTaskStore(context), AndroidClickAlarmPlatform(context), {
         WorkManager.getInstance(context.applicationContext).cancelUniqueWork(ClickPeriodicWorker.TAG).result.get()
     }, canEdit = { withContext(Dispatchers.Main.immediate) {
         ClickServiceConnection.readiness(context.applicationContext) == ClickServiceReadiness.CONNECTED
-    } })
+    } }, screenshotRepository = ClickScreenshotRepository(context.applicationContext))
 
     suspend fun updateSchedule(expectedTaskId: String, hour: Int, minute: Int,
                                days: Set<Int>): ClickScheduleEditResult = withContext(Dispatchers.IO) {
@@ -125,12 +127,13 @@ class ClickTaskController internal constructor(
 
     suspend fun save(task: ClickTask): ClickTaskSaveResult = withContext(Dispatchers.IO) {
         mutationLock.withLock {
+            val previousTask = store.load()
             require(task.protection != null) { ClickTaskOutcome.NEEDS_RECORDING.message }
             require(task.timeZoneId == TimeZone.getDefault().id) { "时区已改变，请重新保存任务" }
             stopCurrent("任务已替换")
             cancelLegacy()
             check(store.save(task.copy(enabled = false))) { "无法保存任务" }
-            if (!platform.canSchedule()) {
+            val result = if (!platform.canSchedule()) {
                 saveState(task, ClickAlarmStatus.PERMISSION_REQUIRED, false)
                 ClickTaskSaveResult.SAVED_NEEDS_PERMISSION
             } else {
@@ -140,6 +143,8 @@ class ClickTaskController internal constructor(
                 ClickExecutionSession.allowScheduled()
                 ClickTaskSaveResult.ENABLED
             }
+            previousTask?.screenshotRefs?.filterNot { it in task.screenshotRefs }?.let { screenshotRepository?.delete(it) }
+            result
         }
     }
 
@@ -172,9 +177,8 @@ class ClickTaskController internal constructor(
                 check(canEdit()) { "无障碍服务已断开，请恢复后再保存" }
                 currentCoroutineContext().ensureActive()
                 edit.checkActive()
-                check(store.replaceLegacyTask(session.sourceTaskId, candidate.copy(enabled = false), session.recoveryId)) {
-                    "新任务保存未完成，原任务已保留"
-                }
+                check(store.replaceLegacyTask(session.sourceTaskId, candidate.copy(enabled = false), session.recoveryId)) { "Task replacement was not committed; the existing task is preserved" }
+                current.screenshotRefs.filterNot { it in candidate.screenshotRefs }.let { screenshotRepository?.delete(it) }
                 LegacyTaskRecoveryResult.SAVED_DISABLED
             }
         }
@@ -206,9 +210,11 @@ class ClickTaskController internal constructor(
 
     suspend fun delete() = withContext(Dispatchers.IO) {
         mutationLock.withLock {
-            try { stopCurrent("任务已删除") } finally {
-                try { cancelLegacy() } finally { check(store.clear()) { "无法删除任务" } }
+            val previousTask = store.load()
+            try { stopCurrent("task deletion") } finally {
+                try { cancelLegacy() } finally { check(store.clear()) { "Unable to delete task" } }
             }
+            previousTask?.screenshotRefs?.let { screenshotRepository?.delete(it) }
         }
     }
 

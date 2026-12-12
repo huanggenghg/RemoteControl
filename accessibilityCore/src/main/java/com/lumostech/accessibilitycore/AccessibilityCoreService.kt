@@ -8,6 +8,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Path
+import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.PixelFormat
 import android.os.Build
@@ -50,6 +51,8 @@ class AccessibilityCoreService : AccessibilityService(), AccessibilityBaseEvent,
     private var recordingProtection: ClickRecordingProtection? = null
     private var recordingSessionId: String? = null
     private var protectedRecording = false
+    private var recordingScreenshotRefs: List<ClickScreenshotRef> = emptyList()
+    @Volatile private var clickRecordingTransaction: ClickRecordingTransaction? = null
     private var executionControlView: View? = null
 
     /** Independent from recording/confirmation windows, so replay cannot hide its stop control. */
@@ -90,6 +93,7 @@ class AccessibilityCoreService : AccessibilityService(), AccessibilityBaseEvent,
         recording = ClickRecording(snapshot.points)
         recordingProtection = snapshot.protection
         recordingSessionId = snapshot.sessionId
+        recordingScreenshotRefs = snapshot.screenshotRefs
         protectedRecording = recordingProtection != null || recordingSessionId != null
         ViewModelMain.recordedPointCount.value = recording.snapshot().size
         initObserve()
@@ -152,12 +156,44 @@ class AccessibilityCoreService : AccessibilityService(), AccessibilityBaseEvent,
         recording = ClickRecording()
         recordingProtection = null
         recordingSessionId = sessionId
+        recordingScreenshotRefs = emptyList()
         enableProtectedRecording()
         ViewModelMain.recordedPointCount.value = 0
         return true
     }
     fun getRecordedSnapshot(): RecordedClickSnapshot = RecordedClickSnapshot(recordingSessionId,
-        getRecordedClickPoints().map { it.copy() }, getRecordedProtection())
+        getRecordedClickPoints().map { it.copy() }, getRecordedProtection(), recordingScreenshotRefs.toList())
+
+    fun setClickRecordingTransaction(transaction: ClickRecordingTransaction?) {
+        clickRecordingTransaction = transaction
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    suspend fun takeScreenshotBitmap(): Bitmap = suspendCancellableCoroutine { continuation ->
+        takeScreenshot(android.view.Display.DEFAULT_DISPLAY, mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
+            override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
+                val hardwareBuffer = screenshot.hardwareBuffer
+                try {
+                    val hardwareBitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, screenshot.colorSpace)
+                        ?: throw IllegalStateException("Screenshot buffer could not be decoded")
+                    val bitmap = hardwareBitmap.copy(Bitmap.Config.ARGB_8888, false)
+                        ?: throw IllegalStateException("Screenshot could not be copied to software memory")
+                    hardwareBitmap.recycle()
+                    if (continuation.isActive) continuation.resume(bitmap)
+                    else bitmap.recycle()
+                } catch (error: Exception) {
+                    if (continuation.isActive) continuation.resumeWith(Result.failure(error))
+                } finally {
+                    hardwareBuffer.close()
+                }
+            }
+
+            override fun onFailure(errorCode: Int) {
+                if (continuation.isActive) continuation.resumeWith(
+                    Result.failure(IllegalStateException("Screenshot capture failed ($errorCode)")))
+            }
+        })
+    }
 
     fun enableProtectedRecording() {
         protectedRecording = true
@@ -190,11 +226,34 @@ class AccessibilityCoreService : AccessibilityService(), AccessibilityBaseEvent,
         recording.clear()
         recordingProtection = null
         recordingSessionId = null
+        recordingScreenshotRefs = emptyList()
         sequenceStore.save(emptyList())
         ViewModelMain.recordedPointCount.value = 0
     }
 
     fun recordClick(x: Float, y: Float) {
+        val recordedAt = SystemClock.elapsedRealtime()
+        val transaction = clickRecordingTransaction
+        if (transaction != null) {
+            transaction.recordClick(x, y, recordedAt)
+            return
+        }
+        recordClickNow(x, y, recordedAt)
+    }
+
+    /** Commits the click point and the complete screenshot-reference list as one recording step. */
+    fun commitCapturedClick(x: Float, y: Float, recordedAtElapsedRealtime: Long,
+                            screenshotRefs: List<ClickScreenshotRef>): Boolean {
+        val before = recordingScreenshotRefs
+        recordingScreenshotRefs = screenshotRefs.toList()
+        val pointCount = recording.snapshot().size
+        recordClickNow(x, y, recordedAtElapsedRealtime)
+        val committed = recording.snapshot().size == pointCount + 1 && recordingScreenshotRefs.size == pointCount + 1
+        if (!committed) recordingScreenshotRefs = before
+        return committed
+    }
+
+    private fun recordClickNow(x: Float, y: Float, recordedAtElapsedRealtime: Long) {
         val points = recording.snapshot()
         val previousProtection = recordingProtection
         if (points.size >= ClickSequenceCodec.MAX_POINTS) {
@@ -216,7 +275,7 @@ class AccessibilityCoreService : AccessibilityService(), AccessibilityBaseEvent,
                 return
             }
         }
-        recording.record(x, y, SystemClock.elapsedRealtime())
+        recording.record(x, y, recordedAtElapsedRealtime)
         val updated = recording.snapshot()
         if (!ClickSequenceCodec.isValid(updated)) {
             recording = ClickRecording(points)
@@ -229,13 +288,20 @@ class AccessibilityCoreService : AccessibilityService(), AccessibilityBaseEvent,
         }
         val sessionId = recordingSessionId
         if (sessionId != null) {
-            if (!sequenceStore.saveSession(RecordedClickSnapshot(sessionId, updated, getRecordedProtection()))) {
+            if (!sequenceStore.saveSession(RecordedClickSnapshot(sessionId, updated, getRecordedProtection(), recordingScreenshotRefs))) {
                 recording = ClickRecording(points)
                 recordingProtection = previousProtection
                 Toast.makeText(this, "录制未保存，请重试", Toast.LENGTH_LONG).show()
                 return
             }
-        } else sequenceStore.save(updated, recordingProtection)
+        } else if (recordingScreenshotRefs.isEmpty()) {
+            sequenceStore.save(updated, recordingProtection)
+        } else if (!sequenceStore.saveRecording(updated, getRecordedProtection(), recordingScreenshotRefs)) {
+            recording = ClickRecording(points)
+            recordingProtection = previousProtection
+            Toast.makeText(this, "¼��δ���棬������", Toast.LENGTH_LONG).show()
+            return
+        }
         ViewModelMain.recordedPointCount.value = updated.size
     }
 
@@ -351,6 +417,7 @@ class AccessibilityCoreService : AccessibilityService(), AccessibilityBaseEvent,
     }
 
     private fun dispatchXScroll(isScrollingLeft: Boolean, distance: Float, duration: Long) {
+        Logger.i(TAG, "dispatchXScroll: isScrollingLeft=$isScrollingLeft, distance=$distance, duration=$duration")
         val diff = if (isScrollingLeft) -distance else distance
         val centerX = resources.displayMetrics.widthPixels / 2
         val centerY = resources.displayMetrics.heightPixels / 2
@@ -363,6 +430,7 @@ class AccessibilityCoreService : AccessibilityService(), AccessibilityBaseEvent,
     }
 
     private fun dispatchScroll(isScrollingUp: Boolean, distance: Float, duration: Long) {
+        Logger.i(TAG, "dispatchScroll: isScrollingUp=$isScrollingUp, distance=$distance, duration=$duration")
         val diff = if (isScrollingUp) -distance else distance
         val centerX = resources.displayMetrics.widthPixels / 2
         val centerY = resources.displayMetrics.heightPixels / 2
@@ -517,6 +585,7 @@ class AccessibilityCoreService : AccessibilityService(), AccessibilityBaseEvent,
         executionControlView = null
         floatRootView = null
         floatCustomView = null
+        clickRecordingTransaction = null
         super.onDestroy()
         accessibilityCoreService = null
         Logger.e(TAG, "onDestroy: ")
@@ -528,6 +597,7 @@ class AccessibilityCoreService : AccessibilityService(), AccessibilityBaseEvent,
     }
 
     override fun onUnbind(intent: Intent): Boolean {
+        clickRecordingTransaction = null
         accessibilityCoreService = null
         sequenceScope.coroutineContext.cancelChildren()
         Logger.e(TAG, "onUnbind: ")

@@ -21,7 +21,8 @@ PACKAGE = "com.lumostech.autoclick"
 ALLOWED_PERMISSIONS = {
     "android.permission.SCHEDULE_EXACT_ALARM", "android.permission.RECEIVE_BOOT_COMPLETED",
     "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.WAKE_LOCK",
-    "android.permission.FOREGROUND_SERVICE", PACKAGE + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+    "android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+    PACKAGE + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
 }
 BACKUP_DOMAINS = {"root", "file", "database", "sharedpref", "external", "device_root",
                   "device_file", "device_database", "device_sharedpref"}
@@ -58,8 +59,15 @@ def audit_manifest(manifest_xml, accessibility_xml, extraction_xml):
     require(metadata is not None and metadata.get(A + "resource") == "@xml/accessibility_config",
             "Unexpected accessibility configuration")
     accessibility = ET.fromstring(accessibility_xml)
-    require(accessibility.get(A + "canTakeScreenshot", "false") == "false", "Screenshot capability must be disabled")
+    require(accessibility.get(A + "canTakeScreenshot", "false") == "true", "Screenshot capability must be enabled for recording")
     require(accessibility.get(A + "canPerformGestures") == "true", "Click gesture capability is missing")
+    projection = next((node for node in app.findall("service") if node.get(A + "name") in
+                       (".screenshot.MediaProjectionCaptureService", PACKAGE + ".screenshot.MediaProjectionCaptureService")), None)
+    require(projection is not None and projection.get(A + "exported") == "false" and
+            projection.get(A + "foregroundServiceType") == "mediaProjection",
+            "Private mediaProjection foreground service is required")
+    require("android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" in permissions,
+            "MediaProjection foreground-service permission is required")
     extraction = ET.fromstring(extraction_xml)
     for mode in ("cloud-backup", "device-transfer"):
         section = extraction.find(mode)
@@ -69,7 +77,7 @@ def audit_manifest(manifest_xml, accessibility_xml, extraction_xml):
         require(BACKUP_DOMAINS <= excluded, "Incomplete " + mode + " exclusions")
     return {"application_id": PACKAGE, "version_name": manifest.get(A + "versionName"),
             "version_code": manifest.get(A + "versionCode"), "permissions": permissions,
-            "network_access": False, "screenshot_capability": False,
+            "network_access": False, "screenshot_capability": True,
             "system_backup": False, "system_device_transfer": False}
 
 

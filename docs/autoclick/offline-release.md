@@ -7,7 +7,7 @@
 ## 本版范围
 
 - AutoClick 主包不申请联网和网络状态权限；合并清单会移除依赖声明的这两项权限。
-- 无障碍服务保留真实点击所需手势能力及核对目标窗口所需信息访问；仅 AutoClick 覆盖共享配置关闭截图能力，不改变远控主应用的配置。
+- \u0041\u0075\u0074\u006f\u0043\u006c\u0069\u0063\u006b\u0020\u4f7f\u7528\u4e13\u5c5e\u7684\u622a\u56fe\u80fd\u529b\u914d\u7f6e\uff1b\u6838\u5fc3\u65e0\u969c\u788d\u5e93\u5728\u5176\u4ed6\u5e94\u7528\u4e2d\u7684\u5171\u4eab\u914d\u7f6e\u4e0d\u53d8\u3002\u5f55\u5236\u622a\u56fe\u53ea\u5728\u7528\u6237\u542f\u52a8\u5f55\u5236\u4e14\u5df2\u83b7\u6388\u6743\u540e\u8fdb\u884c\u3002
 - 本地数据关闭系统备份和 Android 12+ 的设备迁移；发布审计核对编译后的规则。
 - 隐私与权限、使用指南均在本地提供，未授权无障碍时可读。没有新增账号、广告、支付、分析统计或自动更新。
 - 正式包不回退到 Debug 签名。未配置正式密钥时，普通 `assembleRelease` 只生成未签名构建，不能交付用户；分发打包脚本会拒绝未签名、Debug 签名、未确认开发者资料或证书与固定指纹不符的包。
@@ -72,3 +72,7 @@ python3 scripts/package_autoclick.py \
 - [工信部 APP 备案通知](https://www.miit.gov.cn/jgsj/xgj/wjfb/art/2023/art_dd783a581c9644a4aee10afa582811db.html)
 
 商店材料需由真实发布主体准备：名称与版权材料、图标与实际页面素材、功能和权限说明、隐私政策、测试方法及适用的单机承诺函。该文档不代表已提交市场、已有软著或已取得备案豁免审批。用户联系和公开下载发布以已确认名单及实际发布指令为依据。
+
+## Screen capture privacy and APK audit
+
+AutoClick recording now uses the declared screenshot capability. Confirm the accessibility XML contains `canTakeScreenshot=true`, the merged APK keeps `INTERNET` and `ACCESS_NETWORK_STATE` absent, and the private `MediaProjectionCaptureService` is non-exported with `foregroundServiceType=mediaProjection`. API 24–29 must request user consent before the foreground capture service starts; API 30+ uses the accessibility screenshot API. PNGs remain under app-private files and are not included in gallery/media permissions or network flows. The APK audit requires the projection foreground-service permission and configuration. Physical-device acceptance must cover grant, denial, revocation, secure-window capture failure, detail pager and one-image full-screen behavior.

@@ -2,6 +2,7 @@ package com.lumostech.autoclick.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -44,7 +45,8 @@ fun AutoclickScreen(
     onRecover: () -> Unit = {},
     onPauseRecovery: () -> Unit = {},
     onPrivacy: () -> Unit = {},
-    onHelp: () -> Unit = {}
+    onHelp: () -> Unit = {},
+    onTaskSummaryClick: () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
     fun action(which: ClickTaskAction): ClickTaskActionState = if (storageUnconfirmed)
@@ -71,15 +73,12 @@ fun AutoclickScreen(
                         Text("自动点击", style = MaterialTheme.typography.headlineLarge)
                     }
                 }
-                Text("记录点击，按计划重放。", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-
                 Panel {
                     SectionLabel("01", "录制点击")
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(pointCount.toString(), style = MaterialTheme.typography.headlineLarge, color = colors.primary)
                         Text("个点击已录制", modifier = Modifier.padding(bottom = 4.dp), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     }
-                    Text("打开目标应用，拖动悬浮按钮定位，轻点记录位置和间隔。长按按钮设置定时任务。", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     Button(
                         onClick = { onRecord(false) }, enabled = !busy && !runState.active && !presentation.editingBlocked && !storageUnconfirmed,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = MaterialTheme.shapes.medium
@@ -97,6 +96,7 @@ fun AutoclickScreen(
                         Text("还没有定时任务", style = MaterialTheme.typography.titleMedium)
                         Text("录制完成后，长按悬浮按钮，选择执行时间和重复日期。", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     } else {
+                        Column(Modifier.fillMaxWidth().clickable(onClick = onTaskSummaryClick), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             Text(String.format(Locale.getDefault(), "%02d:%02d", task.hour, task.minute), style = MaterialTheme.typography.headlineLarge)
                             Surface(color = if (presentation.scheduledEnabled) colors.primaryContainer else colors.background, shape = MaterialTheme.shapes.small) {
@@ -110,6 +110,8 @@ fun AutoclickScreen(
                         Text("${task.points.size} 个点击 · 使用保存时的录制", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         Text(if (task.protection == null) "旧版任务需要重新录制，才能启用。" else
                             "已保护应用与屏幕方向 · ${task.timeZoneId} · 5 秒内未开始则跳过", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            Text("\u70b9\u51fb\u67e5\u770b\u5f55\u5236\u622a\u56fe", color = colors.primary, style = MaterialTheme.typography.bodySmall)
+                        }
                         if (task.protection == null) {
                             Text("旧录制缺少目标应用、屏幕尺寸和方向信息，无法安全启用或试运行。时间和星期仍可修改。",
                                 color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
@@ -184,12 +186,6 @@ fun AutoclickScreen(
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
-                    Text("执行前请确认", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-                    Text("屏幕亮起并解锁，目标页面已打开，无障碍服务已开启。", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                    Text("每次点击前核对应用、屏幕方向和锁屏状态；同一应用内的页面变化仍需自行确认。", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                    Text("计划时间后 5 秒内未开始则跳过；请保持亮屏解锁并打开目标页面。已开始的计划不会自动重放。最多 200 个点击，录制时长不超过 8 分钟。", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TextButton(onClick = onPrivacy, modifier = Modifier.heightIn(min = 48.dp)) { Text("隐私与权限说明") }
                     TextButton(onClick = onHelp, modifier = Modifier.heightIn(min = 48.dp)) { Text("使用指南") }

@@ -2,7 +2,7 @@
 
 Records screen coordinates and relative timing, then replays one saved sequence on selected weekdays.
 
-The 1.0.1 offline release adds bundled privacy/permission information and a user guide, readable before granting accessibility. It removes network permissions, disables the AutoClick screenshot capability and system data backup/transfer, and supports a separate private release signing key. See [offline release preparation](../docs/autoclick/offline-release.md) and [first-user instructions](../docs/autoclick/first-users.md). Signed APK distribution is gated by an APK audit and confirmed developer/contact information; physical-device acceptance is tracked separately.
+The offline release keeps screenshot capture local and private: AutoClick requests capture only when recording, stores each PNG in its app-private directory, and does not upload or add images to the gallery. It removes network permissions and system data backup/transfer, and supports a separate private release signing key. See [offline release preparation](../docs/autoclick/offline-release.md) and [first-user instructions](../docs/autoclick/first-users.md). Signed APK distribution is gated by an APK audit and confirmed developer/contact information; physical-device acceptance is tracked separately.
 
 ## Use
 

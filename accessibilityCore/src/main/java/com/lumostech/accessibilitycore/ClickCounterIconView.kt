@@ -86,6 +86,12 @@ open class ClickCounterIconView @JvmOverloads constructor(
         invalidate()
     }
 
+    /** Optional one-time guidance shown when this floating window first appears. */
+    open fun firstAppearanceHint(): CharSequence? = null
+
+    /** Optional one-time guidance shown after the first long press. */
+    open fun firstLongPressHint(): CharSequence? = null
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
 

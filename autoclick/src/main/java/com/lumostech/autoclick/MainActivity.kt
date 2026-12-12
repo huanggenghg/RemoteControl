@@ -2,6 +2,7 @@ package com.lumostech.autoclick
 
 import android.content.SharedPreferences
 import android.content.Intent
+import android.app.Activity
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
@@ -9,6 +10,8 @@ import android.provider.Settings
 import android.view.LayoutInflater
 import android.widget.Toast
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -29,8 +32,13 @@ import com.lumostech.autoclick.ui.scheduleEditorWidthPixels
 import com.lumostech.autoclick.ui.setScheduleBusy
 import com.lumostech.autoclick.ui.showScheduleError
 import com.lumostech.autoclick.ui.theme.AutoclickTheme
+import com.lumostech.autoclick.screenshot.MediaProjectionCaptureService
+import com.lumostech.autoclick.screenshot.ClickScreenshotRepository
+import com.lumostech.autoclick.ui.ClickTaskDetailScreen
+import com.lumostech.autoclick.ui.FullScreenClickScreenshot
 import com.lumostech.autoclick.databinding.LayoutConfirmBinding
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
@@ -41,6 +49,7 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
     private lateinit var store: ClickTaskStore
     private lateinit var controller: ClickTaskController
     private var task by mutableStateOf<ClickTask?>(null)
+    private val screenshotRepository by lazy { ClickScreenshotRepository(applicationContext) }
     private var outcome by mutableStateOf("")
     private var presentation by mutableStateOf(ClickTaskPresentation("正在读取任务状态"))
     private var foreground by mutableStateOf(false)
@@ -53,6 +62,28 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
     private var recoveryPrompt by mutableStateOf(false)
     private var storageUnconfirmed by mutableStateOf(false)
     private var confirmBinding: LayoutConfirmBinding? = null
+    private var pendingRecordingReset = false
+    private val screenshotPermissionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val data = result.data
+        if (result.resultCode != Activity.RESULT_OK || data == null) {
+            Toast.makeText(this, "\u5c4f\u5e55\u622a\u56fe\u6743\u9650\u672a\u6388\u4e88\uff0c\u672a\u5f00\u59cb\u5f55\u5236\u3002", Toast.LENGTH_LONG).show()
+            return@registerForActivityResult
+        }
+        try {
+            MediaProjectionCaptureService.start(this, result.resultCode, data)
+        } catch (failure: Exception) {
+            Toast.makeText(this, "\u65e0\u6cd5\u542f\u52a8\u5c4f\u5e55\u622a\u56fe\u670d\u52a1\uff1a${failure.message ?: ""}", Toast.LENGTH_LONG).show()
+            return@registerForActivityResult
+        }
+        lifecycleScope.launch {
+            try {
+                MediaProjectionCaptureService.awaitReady()
+                showRecording(pendingRecordingReset)
+            } catch (failure: Exception) {
+                Toast.makeText(this@MainActivity, "\u5c4f\u5e55\u622a\u56fe\u670d\u52a1\u672a\u5c31\u7eea\uff1a${failure.message ?: ""}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     private var gatePhase by mutableStateOf(AccessibilityGatePhase.CHECKING)
     private val permissionsReady: Boolean
         get() = gatePhase == AccessibilityGatePhase.READY && permissions?.granted == true
@@ -109,6 +140,20 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
         AccessibilityCoreService.onPointLongClickListener = this
         setContent {
             AutoclickTheme {
+                var detailsTask by remember { mutableStateOf<ClickTask?>(null) }
+                var fullScreenScreenshot by remember { mutableStateOf<com.lumostech.accessibilitycore.ClickScreenshotRef?>(null) }
+                BackHandler(enabled = fullScreenScreenshot != null || detailsTask != null) {
+                    if (fullScreenScreenshot != null) fullScreenScreenshot = null else detailsTask = null
+                }
+                if (fullScreenScreenshot != null) {
+                    FullScreenClickScreenshot(fullScreenScreenshot!!, screenshotRepository) { fullScreenScreenshot = null }
+                    return@AutoclickTheme
+                }
+                if (detailsTask != null) {
+                    ClickTaskDetailScreen(detailsTask!!, screenshotRepository, onBack = { detailsTask = null },
+                        onOpenImage = { fullScreenScreenshot = it })
+                    return@AutoclickTheme
+                }
                 val runState by ClickExecutionSession.state.collectAsState()
                 var trialCandidate by remember { mutableStateOf<ClickTask?>(null) }
                 val ready = permissionsReady
@@ -158,7 +203,8 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
                     onRecover = { if (allowed(ClickTaskAction.RECOVER)) recoveryPrompt = true },
                     onPauseRecovery = { if (requireReady()) recoveryViewModel.pause() },
                     onPrivacy = { startActivity(LocalInfoActivity.intent(this@MainActivity)) },
-                    onHelp = { startActivity(LocalInfoActivity.intent(this@MainActivity, guide = true)) }
+                    onHelp = { startActivity(LocalInfoActivity.intent(this@MainActivity, guide = true)) },
+                    onTaskSummaryClick = { task?.let { detailsTask = it } }
                 )
                 if (recoveryPrompt) LegacyTaskRecoveryDialog(recoveryViewModel.session != null,
                     onDismiss = { recoveryPrompt = false },
@@ -240,12 +286,24 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
             refreshGate()
             return
         }
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R && !MediaProjectionCaptureService.isActive()) {
+            pendingRecordingReset = reset
+            val manager = getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+            screenshotPermissionLauncher.launch(manager.createScreenCaptureIntent())
+            return
+        }
+        (application as AutoclickApp).attachRecording(service)
         if (!reset && service.getRecordedSnapshot().sessionId != null) {
             Toast.makeText(this, "这是恢复录制草稿，请进入恢复，或清空后开始新录制", Toast.LENGTH_LONG).show()
             return
         }
         service.enableProtectedRecording()
-        if (reset) service.startRecording()
+        if (reset) {
+            val oldRefs = service.getRecordedSnapshot().screenshotRefs
+                .filterNot { ref -> task?.screenshotRefs?.contains(ref) == true }
+            service.startRecording()
+            if (oldRefs.isNotEmpty()) lifecycleScope.launch(Dispatchers.IO) { screenshotRepository.delete(oldRefs) }
+        }
         ViewModelMain.isShowFloatWindow.value = true
     }
 
@@ -316,6 +374,7 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
         gateViewModel.gate.settingsReturned()
         refreshTask()
         refreshGate()
+        AccessibilityCoreService.accessibilityCoreService?.let { (application as AutoclickApp).attachRecording(it) }
         pointCount = AccessibilityCoreService.accessibilityCoreService?.getRecordedClickPoints()?.size ?: ClickSequenceStore(this).load().size
     }
 
@@ -329,6 +388,7 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
         permissions = checked
         gatePhase = gateViewModel.gate.update(checked.service, SystemClock.elapsedRealtime())
         if (!permissionsReady) {
+            MediaProjectionCaptureService.stop(this)
             recoveryPrompt = false
             if (ViewModelMain.isShowFloatWindow.value == true) ViewModelMain.isShowFloatWindow.value = false
             if (ViewModelMain.isShowCustomFloatWindow.value == true) ViewModelMain.isShowCustomFloatWindow.value = false

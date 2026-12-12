@@ -8,6 +8,7 @@ import com.lumostech.autoclick.databinding.LayoutConfirmBinding
 import com.lumostech.autoclick.ui.readScheduleSelection
 import com.lumostech.autoclick.ui.setScheduleBusy
 import com.lumostech.autoclick.ui.showScheduleError
+import com.lumostech.autoclick.screenshot.MediaProjectionCaptureService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -50,10 +51,11 @@ class ConfirmEventHandler(
             }
             val candidate = ClickTask(session.replacementTaskId, selection.hour, selection.minute,
                 days, points, enabled = false, protection = protection, timeZoneId = TimeZone.getDefault().id,
-                scheduleId = session.replacementTaskId)
+                scheduleId = session.replacementTaskId, screenshotRefs = snapshot.screenshotRefs)
             binding.setScheduleBusy(true)
             binding.confirm.text = "正在保存…"
             recoveryViewModel.save(candidate, snapshot.sessionId)
+            MediaProjectionCaptureService.stop(view.context)
             return
         }
         if (snapshot?.sessionId != null) {
@@ -61,7 +63,7 @@ class ConfirmEventHandler(
             return
         }
         val task = ClickTask(UUID.randomUUID().toString(), selection.hour, selection.minute, days, points,
-            protection = protection)
+            protection = protection, screenshotRefs = snapshot?.screenshotRefs.orEmpty())
         if (!task.isValid()) {
             Toast.makeText(view.context, "录制最多 200 个点击，时长不超过 8 分钟", Toast.LENGTH_LONG).show()
             return
@@ -72,6 +74,7 @@ class ConfirmEventHandler(
         scope.launch {
             try {
                 val result = controller.save(task)
+                MediaProjectionCaptureService.stop(view.context)
                 ViewModelMain.isShowFloatWindow.value = false
                 ViewModelMain.isShowCustomFloatWindow.value = false
                 Toast.makeText(view.context, if (result == ClickTaskSaveResult.ENABLED)

@@ -25,7 +25,14 @@ class RecordingIconView @JvmOverloads constructor(
 
     init {
         contentDescription = "录制按钮：轻点记录位置，长按设置定时任务"
+        alpha = FLOATING_BUTTON_ALPHA
     }
+
+    override fun firstAppearanceHint(): CharSequence =
+        "轻点：记录点击位置\n拖动：移动悬浮按钮\n长按：设置定时任务"
+
+    override fun firstLongPressHint(): CharSequence =
+        "进入定时任务设置\n选择执行时间和重复日期，保存后即可自动执行"
 
     override fun updateClickCountView() {
         if (AppPermissions.read(context).granted) {
@@ -67,5 +74,9 @@ class RecordingIconView @JvmOverloads constructor(
         paint.textSize = min(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 17f, resources.displayMetrics), size * .34f)
         val baseline = cy - (paint.ascent() + paint.descent()) / 2
         canvas.drawText(getClickPointList().size.toString(), cx, baseline, paint)
+    }
+
+    private companion object {
+        const val FLOATING_BUTTON_ALPHA = 0.50f
     }
 }

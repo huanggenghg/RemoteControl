@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.lumostech.accessibilitycore.ClickSequenceCodec
 import com.lumostech.accessibilitycore.ClickRecordingProtection
+import com.lumostech.accessibilitycore.ClickScreenshotRef
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.TimeZone
@@ -26,7 +27,8 @@ class ClickTaskStore internal constructor(private val preferences: SharedPrefere
                     requireNotNull(ClickRecordingProtection.decode(json.getString("protection")))
                 } else null,
                 timeZoneId = json.optString("timeZoneId", TimeZone.getDefault().id),
-                scheduleId = json.optString("scheduleId", json.getString("id"))
+                scheduleId = json.optString("scheduleId", json.getString("id")),
+                screenshotRefs = decodeScreenshotRefs(json.optJSONArray("screenshots"))
             ).takeIf { it.isValid() }
         }.getOrNull().also {
             if (it == null && (preferences as? RecoverableTaskPreferences)?.hasRecoverySnapshot() == true)
@@ -58,6 +60,7 @@ class ClickTaskStore internal constructor(private val preferences: SharedPrefere
             put("timeZoneId", task.timeZoneId)
             put("scheduleId", task.scheduleId)
             task.protection?.let { put("protection", it.encode()) }
+            put("screenshots", encodeScreenshotRefs(task.screenshotRefs))
         }
         return copyPreferenceValues(preferences.all).toMutableMap().apply {
             put("task", json.toString()); put("outcome", message)
@@ -279,4 +282,18 @@ class ClickTaskStore internal constructor(private val preferences: SharedPrefere
     companion object {
         private val lock = Any()
     }
+}
+
+private fun encodeScreenshotRefs(refs: List<ClickScreenshotRef>): JSONArray = JSONArray().apply {
+    refs.forEach { ref -> put(JSONObject().put("fileName", ref.fileName).put("width", ref.width).put("height", ref.height)) }
+}
+
+private fun decodeScreenshotRefs(array: JSONArray?): List<ClickScreenshotRef> {
+    if (array == null) return emptyList()
+    return runCatching {
+        List(array.length()) { index ->
+            val item = array.getJSONObject(index)
+            ClickScreenshotRef(item.getString("fileName"), item.getInt("width"), item.getInt("height"))
+        }.takeIf { refs -> refs.all { it.isValid() } }.orEmpty()
+    }.getOrDefault(emptyList())
 }

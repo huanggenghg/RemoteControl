@@ -6,6 +6,6 @@
     android:accessibilityFlags="flagIncludeNotImportantViews"
     android:canPerformGestures="true"
     android:canRetrieveWindowContent="true"
-    android:canTakeScreenshot="false"
+    android:canTakeScreenshot="true"
     android:description="@string/autoclick_accessibility_description"
     android:notificationTimeout="100" />
