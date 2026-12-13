@@ -46,6 +46,9 @@ fun AutoclickScreen(
     onPauseRecovery: () -> Unit = {},
     onPrivacy: () -> Unit = {},
     onHelp: () -> Unit = {},
+    needsPlaybackCapture: Boolean = false,
+    playbackCaptureReady: Boolean = false,
+    onPlaybackCapture: () -> Unit = {},
     onTaskSummaryClick: () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
@@ -107,7 +110,8 @@ fun AutoclickScreen(
                         val labels = mapOf(1 to "周日", 2 to "周一", 3 to "周二", 4 to "周三", 5 to "周四", 6 to "周五", 7 to "周六")
                         val orderedDays = (2..7).toList() + 1
                         Text(orderedDays.filter { it in task.days }.joinToString("、") { labels[it].orEmpty() }, style = MaterialTheme.typography.bodyMedium)
-                        Text("${task.points.size} 个点击 · 使用保存时的录制", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        val mode = if (task.screenshotRefs.isEmpty()) "旧任务按录制间隔点击" else "逐步截屏匹配，页面就绪后点击"
+                        Text("${task.points.size} 个点击 · $mode", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         Text(if (task.protection == null) "旧版任务需要重新录制，才能启用。" else
                             "已保护应用与屏幕方向 · ${task.timeZoneId} · 5 秒内未开始则跳过", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                             Text("\u70b9\u51fb\u67e5\u770b\u5f55\u5236\u622a\u56fe", color = colors.primary, style = MaterialTheme.typography.bodySmall)
@@ -155,7 +159,14 @@ fun AutoclickScreen(
                                 Text("删除任务")
                             }
                         }
-                        OutlinedButton(onClick = onTrial, enabled = trial.enabled,
+                        if (needsPlaybackCapture) {
+                            Text("试运行或定时执行前请授权屏幕共享。授权后会持续共享屏幕，执行结束自动关闭。未授权时跳过点击。",
+                                color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            OutlinedButton(onClick = onPlaybackCapture, enabled = trial.enabled) {
+                                Text(if (playbackCaptureReady) "关闭执行截屏" else "授权执行截屏")
+                            }
+                        }
+                        OutlinedButton(onClick = onTrial, enabled = trial.enabled && (!needsPlaybackCapture || playbackCaptureReady),
                             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = MaterialTheme.shapes.medium) {
                             Text("5 秒后试运行")
                         }

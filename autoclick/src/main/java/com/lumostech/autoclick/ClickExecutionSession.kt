@@ -8,6 +8,7 @@ import androidx.lifecycle.lifecycleScope
 import com.lumostech.accessibilitybase.utils.Logger
 import com.lumostech.accessibilitycore.AccessibilityCoreService
 import com.lumostech.accessibilitycore.ClickCounterPoint
+import com.lumostech.autoclick.screenshot.MediaProjectionCaptureService
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -95,6 +96,7 @@ object ClickExecutionSession {
 
     suspend fun release(handle: Handle, message: String = handle.message) = withContext(NonCancellable + Dispatchers.Main.immediate) {
         if (active !== handle) return@withContext
+        MediaProjectionCaptureService.stopPlayback(handle.overlay.view.context)
         handle.overlay.close()
         gate.finish(handle.lease)
         active = null
@@ -109,6 +111,7 @@ object ClickExecutionSession {
     /** Invoked by explicit home/overlay actions; cancellation precedes asynchronous persistence. */
     fun emergencyStop(context: Context) {
         gate.stop()
+        MediaProjectionCaptureService.stopPlayback(context)
         mutableState.value = mutableState.value.copy(stopError = null)
         active?.let { it.message = "已紧急停止"; it.job.cancel(CancellationException("Emergency stop")) }
         val application = context.applicationContext
@@ -131,7 +134,8 @@ object ClickExecutionSession {
             return false
         }
         val snapshot = task.copy(points = task.points.map { it.copy() },
-            protection = task.protection.copy(packages = task.protection.packages.toList()))
+            protection = task.protection.copy(packages = task.protection.packages.toList()),
+            screenshotRefs = task.screenshotRefs.toList())
         val application = context.applicationContext
         lateinit var handle: Handle
         val job = service.lifecycleScope.launch(start = CoroutineStart.LAZY) { runTrial(application, service, snapshot, handle) }
@@ -148,21 +152,35 @@ object ClickExecutionSession {
         val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         val startedWall = System.currentTimeMillis()
         val startedElapsed = SystemClock.elapsedRealtime()
+        val store = ClickTaskStore(context)
+        fun canContinue(waiting: Boolean): ClickPageCheck {
+            val point = task.points[completedPoints]
+            val reason = when {
+                store.load()?.id != task.id -> "任务已删除或替换"
+                AccessibilityCoreService.accessibilityCoreService !== service -> "无障碍服务不可用"
+                !ClickSchedulePolicy.clockUnchanged(startedWall, startedElapsed, System.currentTimeMillis(), SystemClock.elapsedRealtime()) -> "系统时间已改变"
+                else -> handle.failureAt(point)
+            }
+            val problem = reason ?: run {
+                val check = task.protection!!.checkPage(completedPoints, point, service.currentClickEnvironment(),
+                    power.isInteractive, keyguard.isKeyguardLocked, waiting)
+                if (check !is ClickPageCheck.Failed) return check
+                check.reason.message
+            }
+            result = "$problem，试运行已停止（已完成 $completedPoints 个点击）"
+            return ClickPageCheck.Stopped
+        }
         try {
             service.enableProtectedRecording()
             for (seconds in 5 downTo 1) { handle.update("$seconds 秒后试运行"); delay(1_000) }
             val completed = withTimeoutOrNull(9 * 60_000L) {
-                service.executeClickSequence(task.points) {
-                    val point = task.points[completedPoints]
-                    val reason = when {
-                        ClickTaskStore(context).load()?.id != task.id -> "任务已删除或替换"
-                        AccessibilityCoreService.accessibilityCoreService !== service -> "无障碍服务不可用"
-                        !ClickSchedulePolicy.clockUnchanged(startedWall, startedElapsed, System.currentTimeMillis(), SystemClock.elapsedRealtime()) -> "系统时间已改变"
-                        else -> handle.failureAt(point) ?: task.protection!!.failureAt(completedPoints,
-                            service.currentClickEnvironment(), power.isInteractive, keyguard.isKeyguardLocked, point)?.message
-                    }
-                    if (reason != null) { result = "$reason，试运行已停止（已完成 $completedPoints 个点击）"; false }
-                    else { completedPoints++; handle.update("试运行 $completedPoints / ${task.points.size}"); true }
+                service.executeTaskClicks(task, handle, ::canContinue, fail = { _, message ->
+                    result = "试运行：$message"
+                    false
+                }) {
+                    completedPoints++
+                    handle.update("试运行 $completedPoints / ${task.points.size}")
+                    true
                 }
             } == true
             if (completed) result = "试运行：${ClickTaskOutcome.COMPLETED.message}"

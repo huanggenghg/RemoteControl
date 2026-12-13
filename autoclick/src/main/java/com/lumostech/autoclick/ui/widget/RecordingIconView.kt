@@ -2,6 +2,7 @@ package com.lumostech.autoclick.ui.widget
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.util.AttributeSet
@@ -50,9 +51,24 @@ class RecordingIconView @JvmOverloads constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
-        val size = min(width, height).toFloat()
-        val cx = width / 2f
-        val cy = height / 2f
+        drawCounter(canvas, width, height, getClickPointList().size)
+    }
+
+    /** Same translucent marker as the one visible in a saved screenshot, before the tap was committed. */
+    internal fun recordingMarker(index: Int): Bitmap {
+        val size = resources.getDimensionPixelSize(R.dimen.recording_button_size)
+        return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also {
+            val canvas = Canvas(it)
+            canvas.saveLayerAlpha(null, (FLOATING_BUTTON_ALPHA * 255).toInt())
+            drawCounter(canvas, size, size, index)
+            canvas.restore()
+        }
+    }
+
+    private fun drawCounter(canvas: Canvas, w: Int, h: Int, count: Int) {
+        val size = min(w, h).toFloat()
+        val cx = w / 2f
+        val cy = h / 2f
         paint.style = Paint.Style.FILL
         paint.color = primary
         canvas.drawCircle(cx, cy, size * .46f, paint)
@@ -73,7 +89,7 @@ class RecordingIconView @JvmOverloads constructor(
         paint.isFakeBoldText = true
         paint.textSize = min(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 17f, resources.displayMetrics), size * .34f)
         val baseline = cy - (paint.ascent() + paint.descent()) / 2
-        canvas.drawText(getClickPointList().size.toString(), cx, baseline, paint)
+        canvas.drawText(count.toString(), cx, baseline, paint)
     }
 
     private companion object {

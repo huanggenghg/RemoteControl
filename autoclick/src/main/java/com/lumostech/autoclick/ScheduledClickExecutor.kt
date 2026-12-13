@@ -30,26 +30,32 @@ internal class ScheduledClickExecutor(
             receivedElapsed, clock.wallMillis(), clock.elapsedMillis()) &&
             ExactClickPolicy.evaluate(task, occurrence.scheduledAt, clock.wallMillis(), TimeZone.getDefault().id).status == ClickScheduleStatus.READY
         fun fail(reason: ClickOutcomeReason, text: String): Boolean { code = reason; message = text; return false }
-        fun canContinue(): Boolean {
+        fun canContinue(waiting: Boolean = false): ClickPageCheck {
+            fun stop(reason: ClickOutcomeReason, text: String): ClickPageCheck {
+                fail(reason, text)
+                return ClickPageCheck.Stopped
+            }
             val current = store.load()
             val now = clock.wallMillis()
             if (current?.id != task.id || current.scheduleId != task.scheduleId || !current.enabled || store.alarmState()?.active != occurrence)
-                return fail(ClickOutcomeReason.CANCELLED, "任务已停用、删除或替换")
+                return stop(ClickOutcomeReason.CANCELLED, "任务已停用、删除或替换")
             if (AccessibilityCoreService.accessibilityCoreService !== service)
-                return fail(ClickOutcomeReason.ACCESSIBILITY_DISABLED, ClickTaskOutcome.SERVICE_UNAVAILABLE.message)
+                return stop(ClickOutcomeReason.ACCESSIBILITY_DISABLED, ClickTaskOutcome.SERVICE_UNAVAILABLE.message)
             if (!ClickSchedulePolicy.clockUnchanged(receivedAt, receivedElapsed, now, clock.elapsedMillis()) ||
                 !ClickSchedulePolicy.isSameOccurrence(task, occurrence.scheduledAt, now))
-                return fail(ClickOutcomeReason.TIME_CHANGED, "日期、时间或时区已改变，已停止（已完成 $nextPoint 个点击）")
+                return stop(ClickOutcomeReason.TIME_CHANGED, "日期、时间或时区已改变，已停止（已完成 $nextPoint 个点击）")
             if (firstDispatchAt == null && !startupOpen())
-                return fail(ClickOutcomeReason.START_EXPIRED, "已错过启动时间，本次跳过")
+                return stop(ClickOutcomeReason.START_EXPIRED, "已错过启动时间，本次跳过")
             val point = task.points.getOrNull(nextPoint)
-                ?: return fail(ClickOutcomeReason.NEEDS_RECORDING, "录制位置无效")
-            handle?.failureAt(point)?.let { return fail(ClickOutcomeReason.STOP_CONTROL_UNAVAILABLE, "$it，已停止（已完成 $nextPoint 个点击）") }
-            val protection = task.protection ?: return fail(ClickOutcomeReason.NEEDS_RECORDING, ClickTaskOutcome.NEEDS_RECORDING.message)
-            protection.failureAt(nextPoint, service.currentClickEnvironment(), power.isInteractive, keyguard.isKeyguardLocked, point)?.let {
-                return fail(ClickOutcomeReason.fromProtection(it), "${it.message}，已停止（已完成 $nextPoint 个点击）")
+                ?: return stop(ClickOutcomeReason.NEEDS_RECORDING, "录制位置无效")
+            handle?.failureAt(point)?.let { return stop(ClickOutcomeReason.STOP_CONTROL_UNAVAILABLE, "$it，已停止（已完成 $nextPoint 个点击）") }
+            val protection = task.protection ?: return stop(ClickOutcomeReason.NEEDS_RECORDING, ClickTaskOutcome.NEEDS_RECORDING.message)
+            val check = protection.checkPage(nextPoint, point, service.currentClickEnvironment(),
+                power.isInteractive, keyguard.isKeyguardLocked, waiting)
+            if (check is ClickPageCheck.Failed) {
+                return stop(ClickOutcomeReason.fromProtection(check.reason), "${check.reason.message}，已停止（已完成 $nextPoint 个点击）")
             }
-            return true
+            return check
         }
         try {
             if (!startupOpen()) { fail(ClickOutcomeReason.START_EXPIRED, "已错过启动时间，本次跳过"); return }
@@ -63,14 +69,14 @@ internal class ScheduledClickExecutor(
                 else fail(ClickOutcomeReason.STOP_CONTROL_UNAVAILABLE, "停止按钮不可用，本次未开始")
                 return
             }
-            if (!canContinue()) return
+            if (canContinue() != ClickPageCheck.Ready) return
             when (store.claimAlarm(occurrence)) {
                 ClickExecutionClaim.CLAIMED -> Unit
                 ClickExecutionClaim.STORAGE_FAILED -> { fail(ClickOutcomeReason.UNKNOWN, "无法保存执行记录，未执行点击"); return }
                 else -> { fail(ClickOutcomeReason.CANCELLED, "本次计划已失效，未重复执行"); return }
             }
             val completed = withTimeoutOrNull(9 * 60_000L) {
-                service.executeClickSequence(task.points, beforeDispatch = {
+                service.executeTaskClicks(task, handle, ::canContinue, ::fail) {
                     val now = clock.wallMillis()
                     val elapsed = clock.elapsedMillis()
                     if (firstDispatchAt == null &&
@@ -80,10 +86,9 @@ internal class ScheduledClickExecutor(
                     } else {
                         if (firstDispatchAt == null) firstDispatchAt = now
                         nextPoint++
+                        handle.update("定时执行 $nextPoint / ${task.points.size}")
                         true
                     }
-                }) {
-                    if (canContinue()) { handle!!.update("定时执行 ${nextPoint + 1} / ${task.points.size}"); true } else false
                 }
             } == true
             if (completed) { code = ClickOutcomeReason.COMPLETED; message = ClickTaskOutcome.COMPLETED.message }

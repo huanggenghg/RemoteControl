@@ -10,12 +10,23 @@ object ClickSequenceExecutor {
         wait: suspend (Long) -> Unit,
         click: suspend (ClickCounterPoint) -> Boolean
     ): Boolean {
-        if (!ClickSequenceCodec.isValid(points)) return false
         val started = now()
-        for (point in points) {
-            currentCoroutineContext().ensureActive()
-            val remaining = point.delay - (now() - started)
+        return executeWhenReady(points, awaitReady = { index ->
+            val remaining = points[index].delay - (now() - started)
             if (remaining > 0) wait(remaining)
+            true
+        }, click)
+    }
+
+    suspend fun executeWhenReady(
+        points: List<ClickCounterPoint>,
+        awaitReady: suspend (Int) -> Boolean,
+        click: suspend (ClickCounterPoint) -> Boolean
+    ): Boolean {
+        if (!ClickSequenceCodec.isValid(points)) return false
+        for ((index, point) in points.withIndex()) {
+            currentCoroutineContext().ensureActive()
+            if (!awaitReady(index)) return false
             currentCoroutineContext().ensureActive()
             if (!click(point)) return false
         }

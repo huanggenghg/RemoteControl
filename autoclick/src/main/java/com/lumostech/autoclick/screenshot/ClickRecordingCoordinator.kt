@@ -7,6 +7,7 @@ import com.lumostech.accessibilitycore.ClickCounterPoint
 import com.lumostech.accessibilitycore.ClickRecordingTransaction
 import com.lumostech.accessibilitycore.ClickSequenceCodec
 import com.lumostech.accessibilitycore.ClickScreenshotRef
+import com.lumostech.autoclick.ClickTaskStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -19,6 +20,7 @@ import java.util.UUID
 class ClickRecordingCoordinator(context: Context, private val scope: CoroutineScope) : ClickRecordingTransaction {
     private val appContext = context.applicationContext
     private val repository = ClickScreenshotRepository(appContext)
+    private val taskStore = ClickTaskStore(appContext)
     private val capture = ClickScreenshotCapture()
     private val mutex = Mutex()
     private val requestInFlight = AtomicBoolean(false)
@@ -93,7 +95,14 @@ class ClickRecordingCoordinator(context: Context, private val scope: CoroutineSc
                         if (!committed) throw IllegalStateException(
                             "\u70b9\u51fb\u4f4d\u7f6e\u548c\u622a\u56fe\u672a\u80fd\u4fdd\u5b58\u3002"
                         )
-                        arrowUpdate?.commit(refs.toSet())
+                        arrowUpdate?.let { update ->
+                            withContext(Dispatchers.IO) {
+                                // A resumed draft can still share its last frame with the saved task.
+                                val savedRefs = runCatching { taskStore.load()?.screenshotRefs.orEmpty() }
+                                    .getOrNull() ?: return@withContext
+                                update.commit(refs.toSet() + savedRefs)
+                            }
+                        }
                     } finally {
                         bitmap.recycle()
                     }

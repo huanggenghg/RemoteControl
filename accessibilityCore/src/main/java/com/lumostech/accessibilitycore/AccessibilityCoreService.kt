@@ -168,19 +168,22 @@ class AccessibilityCoreService : AccessibilityService(), AccessibilityBaseEvent,
         clickRecordingTransaction = transaction
     }
 
+    class ScreenshotIntervalException : IllegalStateException("Screenshot requested too soon")
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     @RequiresApi(Build.VERSION_CODES.R)
     suspend fun takeScreenshotBitmap(): Bitmap = suspendCancellableCoroutine { continuation ->
-        takeScreenshot(android.view.Display.DEFAULT_DISPLAY, mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
+        takeScreenshot(android.view.Display.DEFAULT_DISPLAY, Dispatchers.Default.asExecutor(), object : AccessibilityService.TakeScreenshotCallback {
             override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
                 val hardwareBuffer = screenshot.hardwareBuffer
                 try {
                     val hardwareBitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, screenshot.colorSpace)
                         ?: throw IllegalStateException("Screenshot buffer could not be decoded")
-                    val bitmap = hardwareBitmap.copy(Bitmap.Config.ARGB_8888, false)
-                        ?: throw IllegalStateException("Screenshot could not be copied to software memory")
-                    hardwareBitmap.recycle()
-                    if (continuation.isActive) continuation.resume(bitmap)
-                    else bitmap.recycle()
+                    val bitmap = try {
+                        hardwareBitmap.copy(Bitmap.Config.ARGB_8888, false)
+                            ?: throw IllegalStateException("Screenshot could not be copied to software memory")
+                    } finally { hardwareBitmap.recycle() }
+                    continuation.resume(bitmap) { bitmap.recycle() }
                 } catch (error: Exception) {
                     if (continuation.isActive) continuation.resumeWith(Result.failure(error))
                 } finally {
@@ -189,8 +192,9 @@ class AccessibilityCoreService : AccessibilityService(), AccessibilityBaseEvent,
             }
 
             override fun onFailure(errorCode: Int) {
-                if (continuation.isActive) continuation.resumeWith(
-                    Result.failure(IllegalStateException("Screenshot capture failed ($errorCode)")))
+                val error = if (errorCode == ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) ScreenshotIntervalException()
+                    else IllegalStateException("Screenshot capture failed ($errorCode)")
+                if (continuation.isActive) continuation.resumeWith(Result.failure(error))
             }
         })
     }
@@ -316,6 +320,14 @@ class AccessibilityCoreService : AccessibilityService(), AccessibilityBaseEvent,
         points: List<ClickCounterPoint>,
         beforeDispatch: (() -> Boolean)? = null,
         canContinue: () -> Boolean = { true }
+    ): Boolean = executeClickSequence(points, null, beforeDispatch, canContinue)
+
+    /** A supplied readiness check replaces recorded delays, inside the same exclusive sequence. */
+    suspend fun executeClickSequence(
+        points: List<ClickCounterPoint>,
+        awaitReady: (suspend (Int) -> Boolean)?,
+        beforeDispatch: (() -> Boolean)?,
+        canContinue: () -> Boolean
     ): Boolean =
         withContext(Dispatchers.Main.immediate) {
             if (!sequenceMutex.tryLock()) return@withContext false
@@ -323,40 +335,40 @@ class AccessibilityCoreService : AccessibilityService(), AccessibilityBaseEvent,
                 ViewModelMain.isShowFloatWindow.value = false
                 ViewModelMain.isShowCustomFloatWindow.value = false
                 delay(50)
-                ClickSequenceExecutor.execute(
-                    points,
-                    now = { SystemClock.elapsedRealtime() },
-                    wait = { delay(it) },
-                    click = { point ->
-                        if (!canContinue() || accessibilityCoreService !== this@AccessibilityCoreService) return@execute false
-                        withTimeoutOrNull(2_000L) {
-                            suspendCancellableCoroutine { continuation ->
-                                val path = Path().apply { moveTo(point.x, point.y) }
-                                val gesture = GestureDescription.Builder().addStroke(
-                                    GestureDescription.StrokeDescription(path, 0, 20)
-                                ).build()
-                                if (beforeDispatch != null && !beforeDispatch()) {
-                                    if (continuation.isActive) continuation.resume(false)
-                                    return@suspendCancellableCoroutine
-                                }
-                                val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
-                                    override fun onCompleted(gestureDescription: GestureDescription) {
-                                        if (continuation.isActive) continuation.resume(true)
-                                    }
-
-                                    override fun onCancelled(gestureDescription: GestureDescription) {
-                                        if (continuation.isActive) continuation.resume(false)
-                                    }
-                                }, null)
-                                if (!accepted && continuation.isActive) continuation.resume(false)
-                            }
-                        } ?: false
-                    }
-                )
+                val click: suspend (ClickCounterPoint) -> Boolean = { point ->
+                    canContinue() && accessibilityCoreService === this@AccessibilityCoreService &&
+                        dispatchRecordedClick(point, beforeDispatch)
+                }
+                if (awaitReady != null) ClickSequenceExecutor.executeWhenReady(points, awaitReady, click)
+                else ClickSequenceExecutor.execute(points, SystemClock::elapsedRealtime, { delay(it) }, click)
             } finally {
                 sequenceMutex.unlock()
             }
         }
+
+    private suspend fun dispatchRecordedClick(point: ClickCounterPoint, beforeDispatch: (() -> Boolean)?): Boolean =
+        withTimeoutOrNull(2_000L) {
+            suspendCancellableCoroutine { continuation ->
+                val path = Path().apply { moveTo(point.x, point.y) }
+                val gesture = GestureDescription.Builder().addStroke(
+                    GestureDescription.StrokeDescription(path, 0, 20)
+                ).build()
+                if (!continuation.isActive || beforeDispatch?.invoke() == false) {
+                    if (continuation.isActive) continuation.resume(false)
+                    return@suspendCancellableCoroutine
+                }
+                val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription) {
+                        if (continuation.isActive) continuation.resume(true)
+                    }
+
+                    override fun onCancelled(gestureDescription: GestureDescription) {
+                        if (continuation.isActive) continuation.resume(false)
+                    }
+                }, null)
+                if (!accepted && continuation.isActive) continuation.resume(false)
+            }
+        } ?: false
 
     override fun dispatchGestureClick(x: Float, y: Float) {
         execDispatchGestureClick(x, y)

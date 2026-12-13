@@ -53,31 +53,34 @@ class ClickScreenshotRepository(context: Context) {
         require(from.x in 0f..width.toFloat() && to.x in 0f..width.toFloat())
         require(from.y in 0f..height.toFloat() && to.y in 0f..height.toFloat())
 
-        val previousFile = ownedFile(previous)
-        val currentFile = ownedFile(current)
-        val beforePrevious = previousFile.readBytes()
-        val beforeCurrent = currentFile.readBytes()
-        val left = decode(beforePrevious)
-        val right = decode(beforeCurrent)
+        val segments = ArrowSegmenter.split(PointF(from.x, from.y), PointF(to.x, to.y), width, height)
+        val updatedPrevious = ClickScreenshotRef("${UUID.randomUUID()}.png", width, height)
+        val updatedCurrent = ClickScreenshotRef("${UUID.randomUUID()}.png", width, height)
         try {
-            val segments = ArrowSegmenter.split(PointF(from.x, from.y), PointF(to.x, to.y), width, height)
-            drawSegment(left, segments.leftStart.x, segments.leftStart.y,
-                segments.leftEnd.x, segments.leftEnd.y, arrowHead = false)
-            drawSegment(right, segments.rightStart.x, segments.rightStart.y,
-                segments.rightEnd.x, segments.rightEnd.y, arrowHead = true)
-            val updatedPrevious = ClickScreenshotRef("${UUID.randomUUID()}.png", width, height)
-            val updatedCurrent = ClickScreenshotRef("${UUID.randomUUID()}.png", width, height)
-            try {
-                writePngAtomically(ownedFile(updatedPrevious), left)
-                writePngAtomically(ownedFile(updatedCurrent), right)
-            } catch (failure: Exception) {
-                delete(listOf(updatedPrevious, updatedCurrent))
-                throw failure
-            }
-            return ArrowUpdate(this, updatedPrevious, updatedCurrent, listOf(previous, current))
+            writeSegment(previous, updatedPrevious, segments.leftStart, segments.leftEnd, arrowHead = false)
+            writeSegment(current, updatedCurrent, segments.rightStart, segments.rightEnd, arrowHead = true)
+        } catch (failure: Exception) {
+            delete(listOf(updatedPrevious, updatedCurrent))
+            throw failure
+        }
+        return ArrowUpdate(this, updatedPrevious, updatedCurrent, listOf(previous, current))
+    }
+
+    private fun writeSegment(
+        source: ClickScreenshotRef,
+        target: ClickScreenshotRef,
+        start: PointF,
+        end: PointF,
+        arrowHead: Boolean
+    ) {
+        val options = BitmapFactory.Options().apply { inMutable = true }
+        val bitmap = BitmapFactory.decodeFile(ownedFile(source).absolutePath, options)
+            ?: throw IOException("Stored screenshot is unreadable")
+        try {
+            drawSegment(bitmap, start.x, start.y, end.x, end.y, arrowHead)
+            writePngAtomically(ownedFile(target), bitmap)
         } finally {
-            left.recycle()
-            right.recycle()
+            bitmap.recycle()
         }
     }
 
@@ -89,6 +92,23 @@ class ClickScreenshotRepository(context: Context) {
         return runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()?.takeIf {
             if (it.width == ref.width && it.height == ref.height) true else { it.recycle(); false }
         }
+    }
+
+    /** Recreate only the marker strokes, so red controls on the page remain usable. */
+    internal fun arrowMask(points: List<ClickCounterPoint>, index: Int, width: Int, height: Int): Bitmap? {
+        if (points.size == 1) return null
+        val mask = Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8)
+        val current = points[index]
+        fun ClickCounterPoint.position() = PointF(x, y)
+        points.getOrNull(index - 1)?.let { previous ->
+            val line = ArrowSegmenter.split(previous.position(), current.position(), width, height)
+            drawSegment(mask, line.rightStart.x, line.rightStart.y, current.x, current.y, arrowHead = true)
+        }
+        points.getOrNull(index + 1)?.let { next ->
+            val line = ArrowSegmenter.split(current.position(), next.position(), width, height)
+            drawSegment(mask, current.x, current.y, line.leftEnd.x, line.leftEnd.y, arrowHead = false)
+        }
+        return mask
     }
 
     @Synchronized
@@ -132,9 +152,6 @@ class ClickScreenshotRepository(context: Context) {
             stream.fd.sync()
         }
     }
-
-    private fun decode(bytes: ByteArray): Bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-        ?: throw IOException("Stored screenshot is unreadable")
 
     private fun ownedFile(ref: ClickScreenshotRef): File {
         require(ref.isValid())

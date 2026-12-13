@@ -28,7 +28,8 @@ class ClickTaskStore internal constructor(private val preferences: SharedPrefere
                 } else null,
                 timeZoneId = json.optString("timeZoneId", TimeZone.getDefault().id),
                 scheduleId = json.optString("scheduleId", json.getString("id")),
-                screenshotRefs = decodeScreenshotRefs(json.optJSONArray("screenshots"))
+                screenshotRefs = if (json.has("screenshots")) decodeScreenshotRefs(json.getJSONArray("screenshots"))
+                    else emptyList()
             ).takeIf { it.isValid() }
         }.getOrNull().also {
             if (it == null && (preferences as? RecoverableTaskPreferences)?.hasRecoverySnapshot() == true)
@@ -288,12 +289,7 @@ private fun encodeScreenshotRefs(refs: List<ClickScreenshotRef>): JSONArray = JS
     refs.forEach { ref -> put(JSONObject().put("fileName", ref.fileName).put("width", ref.width).put("height", ref.height)) }
 }
 
-private fun decodeScreenshotRefs(array: JSONArray?): List<ClickScreenshotRef> {
-    if (array == null) return emptyList()
-    return runCatching {
-        List(array.length()) { index ->
-            val item = array.getJSONObject(index)
-            ClickScreenshotRef(item.getString("fileName"), item.getInt("width"), item.getInt("height"))
-        }.takeIf { refs -> refs.all { it.isValid() } }.orEmpty()
-    }.getOrDefault(emptyList())
+private fun decodeScreenshotRefs(array: JSONArray): List<ClickScreenshotRef> = List(array.length()) { index ->
+    val item = array.getJSONObject(index)
+    ClickScreenshotRef(item.getString("fileName"), item.getInt("width"), item.getInt("height"))
 }

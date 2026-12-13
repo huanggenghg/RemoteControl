@@ -5,12 +5,12 @@ import android.content.Intent
 import android.app.Activity
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.LayoutInflater
 import android.widget.Toast
 import androidx.activity.compose.setContent
-import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.material3.AlertDialog
@@ -35,7 +35,6 @@ import com.lumostech.autoclick.ui.theme.AutoclickTheme
 import com.lumostech.autoclick.screenshot.MediaProjectionCaptureService
 import com.lumostech.autoclick.screenshot.ClickScreenshotRepository
 import com.lumostech.autoclick.ui.ClickTaskDetailScreen
-import com.lumostech.autoclick.ui.FullScreenClickScreenshot
 import com.lumostech.autoclick.databinding.LayoutConfirmBinding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +62,29 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
     private var storageUnconfirmed by mutableStateOf(false)
     private var confirmBinding: LayoutConfirmBinding? = null
     private var pendingRecordingReset = false
+    private var playbackCaptureReady by mutableStateOf(false)
+    private var pendingPlaybackId: String? = null
+    private val playbackPermissionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val id = pendingPlaybackId ?: return@registerForActivityResult
+        pendingPlaybackId = null
+        val data = result.data
+        if (result.resultCode != Activity.RESULT_OK || data == null) {
+            Toast.makeText(this, "未授权截屏，无法核对页面，本次不会执行点击", Toast.LENGTH_LONG).show()
+            return@registerForActivityResult
+        }
+        if (!allowed(ClickTaskAction.TRIAL) || task?.id != id || MediaProjectionCaptureService.isActive())
+            return@registerForActivityResult
+        lifecycleScope.launch {
+            try {
+                MediaProjectionCaptureService.start(this@MainActivity, result.resultCode, data, id)
+                MediaProjectionCaptureService.awaitReady()
+                refreshGate()
+            } catch (error: Exception) {
+                MediaProjectionCaptureService.stopPlayback(this@MainActivity)
+                Toast.makeText(this@MainActivity, "执行截屏未就绪，请重新授权", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     private val screenshotPermissionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = result.data
         if (result.resultCode != Activity.RESULT_OK || data == null) {
@@ -141,17 +163,8 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
         setContent {
             AutoclickTheme {
                 var detailsTask by remember { mutableStateOf<ClickTask?>(null) }
-                var fullScreenScreenshot by remember { mutableStateOf<com.lumostech.accessibilitycore.ClickScreenshotRef?>(null) }
-                BackHandler(enabled = fullScreenScreenshot != null || detailsTask != null) {
-                    if (fullScreenScreenshot != null) fullScreenScreenshot = null else detailsTask = null
-                }
-                if (fullScreenScreenshot != null) {
-                    FullScreenClickScreenshot(fullScreenScreenshot!!, screenshotRepository) { fullScreenScreenshot = null }
-                    return@AutoclickTheme
-                }
                 if (detailsTask != null) {
-                    ClickTaskDetailScreen(detailsTask!!, screenshotRepository, onBack = { detailsTask = null },
-                        onOpenImage = { fullScreenScreenshot = it })
+                    ClickTaskDetailScreen(detailsTask!!, screenshotRepository, onBack = { detailsTask = null })
                     return@AutoclickTheme
                 }
                 val runState by ClickExecutionSession.state.collectAsState()
@@ -204,6 +217,10 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
                     onPauseRecovery = { if (requireReady()) recoveryViewModel.pause() },
                     onPrivacy = { startActivity(LocalInfoActivity.intent(this@MainActivity)) },
                     onHelp = { startActivity(LocalInfoActivity.intent(this@MainActivity, guide = true)) },
+                    needsPlaybackCapture = Build.VERSION.SDK_INT < Build.VERSION_CODES.R &&
+                        task?.screenshotRefs?.isNotEmpty() == true,
+                    playbackCaptureReady = playbackCaptureReady,
+                    onPlaybackCapture = ::togglePlaybackCapture,
                     onTaskSummaryClick = { task?.let { detailsTask = it } }
                 )
                 if (recoveryPrompt) LegacyTaskRecoveryDialog(recoveryViewModel.session != null,
@@ -221,7 +238,11 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
                     AlertDialog(
                         onDismissRequest = { trialCandidate = null },
                         title = { Text("试运行保存的点击") },
-                        text = { Text("会真实点击 ${candidate.points.size} 个位置。确认后有 5 秒切回目标页面，可随时用悬浮按钮停止并停用任务。\n\n试运行不消耗当天的定时次数。") },
+                        text = {
+                            val mode = if (candidate.screenshotRefs.isEmpty()) "旧任务按录制间隔点击。"
+                                else "每步会截屏核对页面，匹配后点击，超时停止。"
+                            Text("会真实点击 ${candidate.points.size} 个位置。$mode\n\n确认后有 5 秒切回目标页面，可随时用悬浮按钮停止并停用任务。试运行不消耗当天的定时次数。")
+                        },
                         confirmButton = {
                             TextButton(onClick = {
                                 trialCandidate = null
@@ -259,6 +280,10 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
         if (!::store.isInitialized) return
         try {
             val current = store.load()
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R &&
+                (task?.id != current?.id && task != null || task?.enabled == true && current?.enabled != true)) {
+                MediaProjectionCaptureService.stopPlayback(this)
+            }
             val record = store.lastExecutionResult()
             if (current?.id != task?.id) presentation = ClickTaskPresentation("正在读取任务状态")
             task = current
@@ -270,6 +295,19 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
         } catch (failure: RecoveryStorageException) {
             storageUnconfirmed = true
             presentation = presentation.copy(title = "保存状态未确认", detail = "原任务与恢复记录已保留，请稍候重试", editingBlocked = true)
+        }
+    }
+
+    private fun togglePlaybackCapture() {
+        val id = task?.id ?: return
+        if (MediaProjectionCaptureService.readyForPlayback(id)) {
+            MediaProjectionCaptureService.stop(this)
+        } else if (MediaProjectionCaptureService.isActive()) {
+            Toast.makeText(this, "请先结束当前录制", Toast.LENGTH_SHORT).show()
+        } else if (allowed(ClickTaskAction.TRIAL)) {
+            pendingPlaybackId = id
+            val manager = getSystemService(android.media.projection.MediaProjectionManager::class.java)
+            playbackPermissionLauncher.launch(manager.createScreenCaptureIntent())
         }
     }
 
@@ -286,7 +324,11 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
             refreshGate()
             return
         }
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R && !MediaProjectionCaptureService.isActive()) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && playbackCaptureReady) {
+            Toast.makeText(this, "请先关闭执行截屏", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && !MediaProjectionCaptureService.isActive()) {
             pendingRecordingReset = reset
             val manager = getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
             screenshotPermissionLauncher.launch(manager.createScreenCaptureIntent())
@@ -384,6 +426,9 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
     }
 
     private fun refreshGate() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            playbackCaptureReady = task?.let { MediaProjectionCaptureService.readyForPlayback(it.id) } == true
+        }
         val checked = AppPermissions.read(this)
         permissions = checked
         gatePhase = gateViewModel.gate.update(checked.service, SystemClock.elapsedRealtime())

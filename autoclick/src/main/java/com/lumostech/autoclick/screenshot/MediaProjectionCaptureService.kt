@@ -29,9 +29,10 @@ import java.nio.ByteBuffer
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** Holds an explicitly authorized projection while an API 24-29 recording is active. */
+/** Holds an explicitly authorized API 24–29 recording or one playback session. */
 class MediaProjectionCaptureService : Service() {
     private var projection: MediaProjection? = null
+    private var playbackTaskId: String? = null
     private var reader: ImageReader? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var handlerThread: HandlerThread? = null
@@ -49,6 +50,7 @@ class MediaProjectionCaptureService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
+        playbackTaskId = intent?.getStringExtra(EXTRA_PLAYBACK_TASK)
         startForegroundCompat()
         val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val activeProjection = runCatching { manager.getMediaProjection(resultCode, resultData) }.getOrNull()
@@ -101,7 +103,8 @@ class MediaProjectionCaptureService : Service() {
         }
         pendingCapture = null
         try {
-            continuation.resume(imageToBitmap(image))
+            val bitmap = imageToBitmap(image)
+            continuation.resume(bitmap) { _, frame, _ -> frame.recycle() }
         } catch (failure: Exception) {
             continuation.resumeWithException(failure)
         } finally {
@@ -154,7 +157,7 @@ class MediaProjectionCaptureService : Service() {
         reader?.close(); reader = null
         projection = null
         handlerThread?.quitSafely(); handlerThread = null
-        instance = null
+        if (instance === this) instance = null
     }
 
     @Suppress("DEPRECATION")
@@ -163,11 +166,11 @@ class MediaProjectionCaptureService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "AutoClick screen capture", NotificationManager.IMPORTANCE_LOW))
         }
-        val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-            Notification.Builder(this, CHANNEL_ID).setSmallIcon(android.R.drawable.ic_menu_camera)
-                .setContentTitle("AutoClick 正在录制屏幕").setOngoing(true).build()
-        else Notification.Builder(this).setSmallIcon(android.R.drawable.ic_menu_camera)
-            .setContentTitle("AutoClick 正在录制屏幕").setOngoing(true).build()
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+            Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
+        val title = if (playbackTaskId == null) "AutoClick 正在录制屏幕" else "AutoClick 已开启执行截屏"
+        val notification = builder.setSmallIcon(android.R.drawable.ic_menu_camera)
+            .setContentTitle(title).setOngoing(true).build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
         } else startForeground(NOTIFICATION_ID, notification)
@@ -193,19 +196,27 @@ class MediaProjectionCaptureService : Service() {
         private const val NOTIFICATION_ID = 4207
         private const val EXTRA_RESULT_CODE = "projection_result_code"
         private const val EXTRA_RESULT_DATA = "projection_result_data"
+        private const val EXTRA_PLAYBACK_TASK = "playback_task"
         @Volatile private var ready = CompletableDeferred<Unit>()
         @Volatile private var instance: MediaProjectionCaptureService? = null
 
-        fun start(context: Context, resultCode: Int, resultData: Intent) {
+        fun start(context: Context, resultCode: Int, resultData: Intent, playbackTaskId: String? = null) {
             ready = CompletableDeferred()
             val serviceIntent = Intent(context, MediaProjectionCaptureService::class.java)
                 .putExtra(EXTRA_RESULT_CODE, resultCode).putExtra(EXTRA_RESULT_DATA, resultData)
+                .putExtra(EXTRA_PLAYBACK_TASK, playbackTaskId)
             ContextCompat.startForegroundService(context, serviceIntent)
         }
 
         suspend fun awaitReady() = withTimeout(8_000L) { ready.await() }
 
         fun isActive(): Boolean = instance?.projection != null
+
+        fun readyForPlayback(taskId: String): Boolean = isActive() && instance?.playbackTaskId == taskId
+
+        fun stopPlayback(context: Context) {
+            if (instance?.playbackTaskId != null) stop(context)
+        }
 
         fun stop(context: Context) {
             context.stopService(Intent(context, MediaProjectionCaptureService::class.java))

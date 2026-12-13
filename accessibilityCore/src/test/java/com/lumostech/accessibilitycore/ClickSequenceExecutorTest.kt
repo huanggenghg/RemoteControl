@@ -7,6 +7,28 @@ import org.junit.Test
 
 class ClickSequenceExecutorTest {
     @Test
+    fun readinessReplacesOffsetsAndChecksEachIndexAfterThePreviousGesture() = runBlocking {
+        val events = mutableListOf<String>()
+        val point = ClickCounterPoint(3f, 4f, 60_000)
+        val completed = ClickSequenceExecutor.executeWhenReady(
+            listOf(point, point, point),
+            awaitReady = { index -> events.add("wait $index"); index < 1 },
+            click = { events.add("click"); true }
+        )
+        assertFalse(completed)
+        assertEquals(listOf("wait 0", "click", "wait 1"), events)
+    }
+
+    @Test(expected = CancellationException::class)
+    fun cancellationDuringPageWaitNeverDispatches() = runBlocking<Unit> {
+        ClickSequenceExecutor.executeWhenReady(
+            listOf(ClickCounterPoint(1f, 2f, 0)),
+            awaitReady = { throw CancellationException("stop") },
+            click = { error("dispatched after stop") }
+        )
+    }
+
+    @Test
     fun preservesOffsetsAndWaitsForEachGesture() = runBlocking {
         var now = 0L
         val started = mutableListOf<Long>()

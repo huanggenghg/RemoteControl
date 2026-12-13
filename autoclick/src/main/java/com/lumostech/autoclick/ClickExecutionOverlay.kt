@@ -67,9 +67,12 @@ internal class ClickExecutionOverlay(private val service: AccessibilityCoreServi
         }
         val bounds = Rect()
         if (!view.getGlobalVisibleRect(bounds)) return "停止按钮不可用"
+        return if (screenBounds().contains(point.x.toInt(), point.y.toInt())) "点击位置被停止按钮遮挡" else null
+    }
+
+    fun screenBounds(): Rect {
         val location = IntArray(2).also { view.getLocationOnScreen(it) }
-        bounds.set(location[0], location[1], location[0] + view.width, location[1] + view.height)
-        return if (bounds.contains(point.x.toInt(), point.y.toInt())) "点击位置被停止按钮遮挡" else null
+        return Rect(location[0], location[1], location[0] + view.width, location[1] + view.height)
     }
 
     fun close() { service.hideExecutionControl(view) }

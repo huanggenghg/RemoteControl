@@ -23,3 +23,7 @@ autoclick/signing.properties
 *.p12
 AutoClick-release-signing-PRIVATE.zip
 __pycache__/
+/.agents
+/.artifacts
+/.kotlin
+/build-artifacts
