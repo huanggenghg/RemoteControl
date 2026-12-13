@@ -53,7 +53,6 @@ class ConfirmEventHandler(
                 days, points, enabled = false, protection = protection, timeZoneId = TimeZone.getDefault().id,
                 scheduleId = session.replacementTaskId, screenshotRefs = snapshot.screenshotRefs)
             binding.setScheduleBusy(true)
-            binding.confirm.text = "正在保存…"
             recoveryViewModel.save(candidate, snapshot.sessionId)
             MediaProjectionCaptureService.stop(view.context)
             return
@@ -70,7 +69,6 @@ class ConfirmEventHandler(
         }
         saving = true
         binding.setScheduleBusy(true)
-        binding.confirm.text = "正在保存…"
         scope.launch {
             try {
                 val result = controller.save(task)
@@ -87,7 +85,6 @@ class ConfirmEventHandler(
             } finally {
                 saving = false
                 binding.setScheduleBusy(false)
-                binding.confirm.text = "保存任务"
             }
         }
     }

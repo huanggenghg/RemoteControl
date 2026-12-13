@@ -1,6 +1,11 @@
 package com.lumostech.autoclick.ui
 
 import android.view.LayoutInflater
+import androidx.core.view.isVisible
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -12,16 +17,16 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.databinding.DataBindingUtil
 import com.lumostech.autoclick.ClickTask
-import com.lumostech.autoclick.R
 import com.lumostech.autoclick.databinding.LayoutConfirmBinding
 
 @Composable
 fun EditScheduleDialog(task: ClickTask, saving: Boolean, saveError: String?,
-                       onDismiss: () -> Unit, onSave: (Int, Int, Set<Int>) -> Unit) {
+                       onDismiss: () -> Unit, onDelete: () -> Unit, onSave: (Int, Int, Set<Int>) -> Unit) {
     var hour by rememberSaveable(task.id) { mutableIntStateOf(task.hour) }
     var minute by rememberSaveable(task.id) { mutableIntStateOf(task.minute) }
     var days by rememberSaveable(task.id) { mutableStateOf(task.days.sorted()) }
     var validationError by rememberSaveable(task.id) { mutableStateOf<String?>(null) }
+    var confirmDelete by remember(task.id) { mutableStateOf(false) }
     val context = LocalContext.current
     val panelWidth = with(LocalDensity.current) { scheduleEditorWidthPixels(context.resources).toDp() }
     Dialog(onDismissRequest = { if (!saving) onDismiss() }, properties = DialogProperties(
@@ -29,6 +34,9 @@ fun EditScheduleDialog(task: ClickTask, saving: Boolean, saveError: String?,
     )) {
         AndroidView(modifier = Modifier.width(panelWidth), factory = { viewContext ->
             LayoutConfirmBinding.inflate(LayoutInflater.from(viewContext)).apply {
+                dialogTitle.text = "修改时间"
+                deleteTask.isVisible = true
+                if (android.os.Build.VERSION.SDK_INT >= 26) deleteTask.tooltipText = deleteTask.contentDescription
                 configureScheduleEditor(hour, minute, days.toSet()) { selection ->
                     hour = selection.hour
                     minute = selection.minute
@@ -39,15 +47,12 @@ fun EditScheduleDialog(task: ClickTask, saving: Boolean, saveError: String?,
         }, update = { view ->
             // The factory already bound this layout when it inflated the view.
             checkNotNull(DataBindingUtil.getBinding<LayoutConfirmBinding>(view)).apply {
-                dialogTitle.text = "修改任务时间"
-                dialogMessage.text = view.context.getString(R.string.schedule_saved_points, task.points.size)
-                setScheduleTimeZone(task.timeZoneId, warnIfChanged = true)
-                scheduleHint.text = if (task.enabled) "新时间已过时等下一次；当天已开始过的任务不会再次自动执行。" else
-                    "保存后仍保持停用，需要执行时请再启用任务。"
+                setScheduleTimeZone(task.timeZoneId)
                 showScheduleError(validationError ?: saveError)
                 setScheduleBusy(saving)
-                confirm.text = if (saving) "正在保存…" else "保存修改"
-                cancel.text = "取消"
+                deleteTask.isEnabled = !saving
+                deleteTask.alpha = if (saving) 0.38f else 1f
+                deleteTask.setOnClickListener { if (!saving) confirmDelete = true }
                 confirm.setOnClickListener {
                     if (!saving) {
                         val selection = readScheduleSelection()
@@ -58,5 +63,18 @@ fun EditScheduleDialog(task: ClickTask, saving: Boolean, saveError: String?,
                 cancel.setOnClickListener { if (!saving) onDismiss() }
             }
         })
+    }
+    if (confirmDelete && !saving) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("删除定时任务？") },
+            text = { Text("任务和录制截图将一起删除。") },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; onDelete() }) {
+                    Text("删除", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("取消") } }
+        )
     }
 }

@@ -80,9 +80,15 @@ class EditScheduleUiTest {
     }
 
     private fun openEditor() {
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("修改时间").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("修改时间").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("修改时间").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("修改时间").performScrollTo().performClick()
+        waitForEditor()
         ScheduleEditorUi.assertOpen()
+    }
+
+    private fun waitForEditor() {
+        compose.waitUntil(10_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
     }
 
     private fun capture(name: String) {
@@ -93,6 +99,7 @@ class EditScheduleUiTest {
     @Test fun prefilledValuesAndCancelLeaveTaskAndDraftUntouched() {
         val draft = ClickSequenceStore(context).load()
         openEditor()
+        ScheduleEditorUi.assertCompactEditor()
         ScheduleEditorUi.assertTime(9, 35)
         ScheduleEditorUi.assertDaySelected(2)
         ScheduleEditorUi.assertDaySelected(4)
@@ -147,13 +154,21 @@ class EditScheduleUiTest {
         openEditor()
         ScheduleEditorUi.time(hour = 17)
         scenario!!.recreate()
+        waitForEditor()
         ScheduleEditorUi.assertTime(17, 35)
         shell("settings --user 0 put system font_scale 1.5")
-        scenario!!.recreate()
+        // A font change recreates the Activity. Wait for that instance before querying the dialog.
+        compose.waitUntil(10_000) {
+            var scaled = false
+            scenario!!.onActivity { scaled = it.resources.configuration.fontScale >= 1.49f }
+            scaled
+        }
+        waitForEditor()
         ScheduleEditorUi.assertSaveDisplayed()
         capture("edit-large-font")
         scenario!!.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
         compose.waitUntil(5_000) { context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE }
+        waitForEditor()
         ScheduleEditorUi.assertSaveDisplayed()
         capture("edit-landscape")
         ScheduleEditorUi.cancel()

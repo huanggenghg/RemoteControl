@@ -1,5 +1,6 @@
 package com.lumostech.autoclick
 
+import androidx.compose.ui.test.onNodeWithContentDescription
 import android.app.UiAutomation
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -106,20 +107,22 @@ class ClickTrialUiTest {
             listOf(ClickCounterPoint(20f, 200f, 0)), enabled = false,
             protection = ClickRecordingProtection(env.width, env.height, env.rotation, listOf(env.packageName)))
         assertTrue(ClickTaskStore(context).save(task))
-        compose.onNodeWithText("5 秒后试运行").performScrollTo()
+        compose.onNodeWithContentDescription("5 秒后试运行").performScrollTo()
         captureUi("trial-home")
-        compose.onNodeWithText("5 秒后试运行").performClick()
+        compose.onNodeWithContentDescription("5 秒后试运行").performClick()
         compose.waitForIdle()
         captureUi("trial-confirmation")
         compose.onNodeWithText("开始 5 秒倒计时").performClick()
         compose.waitUntil(3_000) { ClickExecutionSession.state.value.active }
         compose.waitForIdle()
+        compose.onNodeWithContentDescription("停止并停用").assertIsDisplayed()
         captureUi("trial-countdown")
         compose.waitUntil(20_000) { !ClickExecutionSession.state.value.active }
         assertTrue(ClickExecutionSession.state.value.lastTrialResult.contains("全部点击手势已完成"))
         assertFalse(ClickTaskStore(context).wasConsumed(task.id,
             ClickSchedulePolicy.evaluate(task, System.currentTimeMillis()).scheduledAt))
-        compose.onNodeWithText("停止并停用").performScrollTo()
+        compose.onNodeWithContentDescription("停止并停用").assertDoesNotExist()
+        compose.onNodeWithText("最近试运行").performScrollTo().assertIsDisplayed()
         captureUi("trial-result")
     }
 }

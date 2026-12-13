@@ -1,5 +1,6 @@
 package com.lumostech.autoclick
 
+import androidx.compose.ui.test.onNodeWithContentDescription
 import android.app.UiAutomation
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.assertIsDisplayed
@@ -88,7 +89,7 @@ class AccessibilityGateUiTest {
                 waitFor("请开启所需权限")
                 waitFor("开启无障碍服务")
                 compose.onNodeWithText("悬浮窗用于显示录制和停止按钮。").assertExists()
-                compose.onNodeWithText("开始录制").assertDoesNotExist()
+                compose.onNodeWithContentDescription("开始录制").assertDoesNotExist()
                 capture("gate-enable")
                 shell("input tap 20 200")
                 waitFor("开启无障碍服务")
@@ -105,7 +106,7 @@ class AccessibilityGateUiTest {
         ClickSequenceStore(context).save(task.points)
         ActivityScenario.launch(MainActivity::class.java).use {
             waitFor("开启无障碍服务")
-            compose.onNodeWithText("修改时间").assertDoesNotExist()
+            compose.onNodeWithContentDescription("修改时间").assertDoesNotExist()
         }
         assertEquals(task, store.load())
         assertEquals(task.points, ClickSequenceStore(context).load())
@@ -117,7 +118,7 @@ class AccessibilityGateUiTest {
             shell("input keyevent KEYCODE_BACK")
             waitFor("开启无障碍服务")
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
-            compose.onNodeWithText("开始录制").assertDoesNotExist()
+            compose.onNodeWithContentDescription("开始录制").assertDoesNotExist()
         }
     }
 
@@ -128,7 +129,7 @@ class AccessibilityGateUiTest {
             compose.waitUntil(5_000) { automation.rootInActiveWindow?.packageName?.toString() == "com.android.settings" }
             enableService()
             shell("input keyevent KEYCODE_BACK")
-            waitFor("开始录制", 10_000)
+            waitFor("录制点击", 10_000)
             compose.onNodeWithText("请开启所需权限").assertDoesNotExist()
         }
     }
@@ -136,7 +137,7 @@ class AccessibilityGateUiTest {
     @Test fun reconnectDeadlineSurvivesActivityRecreationAndRecovery() {
         enableService()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitFor("开始录制")
+            waitFor("录制点击")
             val service = AccessibilityCoreService.accessibilityCoreService!!
             try {
                 instrumentation.runOnMainSync { AccessibilityCoreService.accessibilityCoreService = null }
@@ -145,12 +146,12 @@ class AccessibilityGateUiTest {
                 Thread.sleep(1_500)
                 scenario.recreate()
                 waitFor("无障碍服务未连接", 10_000)
-                compose.onNodeWithText("开始录制").assertDoesNotExist()
+                compose.onNodeWithContentDescription("开始录制").assertDoesNotExist()
                 capture("gate-reconnect")
             } finally {
                 instrumentation.runOnMainSync { AccessibilityCoreService.accessibilityCoreService = service }
             }
-            waitFor("开始录制")
+            waitFor("录制点击")
             compose.onNodeWithText("去无障碍设置").assertDoesNotExist()
         }
     }
@@ -158,10 +159,10 @@ class AccessibilityGateUiTest {
     @Test fun foregroundGrantRemovalBlocksAlreadyOpenHome() {
         enableService()
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitFor("开始录制")
+            waitFor("录制点击")
             disableService()
             waitFor("开启无障碍服务")
-            compose.onNodeWithText("开始录制").assertDoesNotExist()
+            compose.onNodeWithContentDescription("开始录制").assertDoesNotExist()
         }
     }
 }

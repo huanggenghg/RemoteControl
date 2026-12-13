@@ -11,7 +11,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.lumostech.autoclick.R
 import androidx.compose.ui.unit.dp
 import com.lumostech.autoclick.ClickTaskPresentation
 import com.lumostech.autoclick.RecoveryHelp
@@ -24,7 +27,6 @@ import com.lumostech.autoclick.LegacyRecoveryPhase
 import com.lumostech.autoclick.taskActionState
 import java.util.Locale
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AutoclickScreen(
     pointCount: Int,
@@ -35,7 +37,6 @@ fun AutoclickScreen(
     runState: ClickRunState,
     onRecord: (Boolean) -> Unit,
     onToggleTask: () -> Unit,
-    onDeleteTask: () -> Unit,
     onTrial: () -> Unit,
     onEditSchedule: () -> Unit,
     onEmergencyStop: () -> Unit,
@@ -58,167 +59,181 @@ fun AutoclickScreen(
         connected = true, recordingRecovery = recoverySession != null)
     Surface(color = colors.background, modifier = Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
-            Column(
-                Modifier.widthIn(max = 560.dp).fillMaxWidth()
-                    .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Surface(shape = MaterialTheme.shapes.medium, color = colors.primaryContainer) {
-                        Canvas(Modifier.size(48.dp).padding(11.dp)) {
-                            drawCircle(colors.primary, radius = size.minDimension * .32f, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-                            drawLine(colors.primary, Offset(center.x, 0f), Offset(center.x, size.height), 2.dp.toPx())
-                            drawLine(colors.primary, Offset(0f, center.y), Offset(size.width, center.y), 2.dp.toPx())
+            Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
+                val canDisable = presentation.scheduledEnabled && action(ClickTaskAction.DISABLE).enabled
+                val stoppingAvailable = runState.active || runState.stopError != null ||
+                    (task?.enabled == true && !canDisable)
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Surface(shape = MaterialTheme.shapes.medium, color = colors.primaryContainer) {
+                            Canvas(Modifier.size(40.dp).padding(9.dp)) {
+                                drawCircle(colors.primary, radius = size.minDimension * .32f, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                                drawLine(colors.primary, Offset(center.x, 0f), Offset(center.x, size.height), 2.dp.toPx())
+                                drawLine(colors.primary, Offset(0f, center.y), Offset(size.width, center.y), 2.dp.toPx())
+                            }
                         }
+                        Text("自动点击", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                        TaskIcon("隐私与权限说明", R.drawable.ic_task_privacy, onPrivacy)
+                        TaskIcon("使用指南", R.drawable.ic_task_help, onHelp)
                     }
-                    Column {
-                        Text("AUTOCLICK", color = colors.primary, style = MaterialTheme.typography.labelMedium)
-                        Text("自动点击", style = MaterialTheme.typography.headlineLarge)
+                    if (task != null) {
+                        Panel(Modifier.clickable(onClickLabel = "查看任务详情", onClick = onTaskSummaryClick)) {
+                            val toggle = action(if (presentation.scheduledEnabled) ClickTaskAction.DISABLE else ClickTaskAction.ENABLE)
+                            val trial = action(ClickTaskAction.TRIAL)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("定时任务", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                                    Text(String.format(Locale.getDefault(), "%02d:%02d", task.hour, task.minute),
+                                        style = MaterialTheme.typography.headlineLarge)
+                                    Text("${repeatDays(task.days)} · ${task.points.size} 步", style = MaterialTheme.typography.bodyMedium)
+                                }
+                                if (task.protection != null) {
+                                    val label = if (presentation.scheduledEnabled) "停用任务" else "启用任务"
+                                    ActionHint(label) {
+                                        Switch(checked = presentation.scheduledEnabled, enabled = toggle.enabled,
+                                            onCheckedChange = { onToggleTask() },
+                                            modifier = Modifier.semantics { contentDescription = label })
+                                    }
+                                }
+                            }
+                            val legacy = task.protection == null
+                            val status = when {
+                                storageUnconfirmed -> "保存状态未确认"
+                                recoverySession?.phase == LegacyRecoveryPhase.SAVING -> "正在保存新录制"
+                                recoverySession?.phase == LegacyRecoveryPhase.PAUSED -> "恢复已暂停，草稿已保留"
+                                recoverySession != null -> "正在重新录制"
+                                legacy -> "旧版任务需重新录制"
+                                else -> presentation.title
+                            }
+                            if (!runState.active || runState.manual || storageUnconfirmed) {
+                                Surface(shape = MaterialTheme.shapes.medium,
+                                    color = if (presentation.scheduledEnabled) colors.primaryContainer else colors.surfaceVariant) {
+                                    Text(status, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        style = MaterialTheme.typography.titleSmall)
+                                }
+                            }
+                            if (presentation.detail.isNotBlank()) Text(presentation.detail, style = MaterialTheme.typography.bodyMedium)
+                            recoveryError?.let { Text(it, color = colors.error) }
+                            if (needsPlaybackCapture && !legacy && !runState.active) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(if (playbackCaptureReady) "正在共享屏幕，执行结束后自动关闭"
+                                        else "执行前需持续共享屏幕，未授权将跳过点击",
+                                        Modifier.weight(1f), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                    TaskIcon(if (playbackCaptureReady) "关闭执行截屏" else "授权执行截屏",
+                                        if (playbackCaptureReady) R.drawable.ic_task_stop else R.drawable.ic_task_capture,
+                                        onPlaybackCapture, trial.enabled, accent = true)
+                                }
+                            }
+                            if (busy && !storageUnconfirmed && recoverySession == null) Text("正在保存…")
+                            if (outcome.isNotBlank()) ResultLine("最近结果", outcome)
+                            if (!legacy) RecoveryExplanation(task.scheduleId, presentation.recoveryHelp)
+                            if (runState.lastTrialResult.isNotBlank() && !runState.active) {
+                                ResultLine("最近试运行", runState.lastTrialResult.removePrefix("试运行："))
+                            }
+                            HorizontalDivider(color = colors.outlineVariant)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                TaskIcon("修改时间", R.drawable.ic_task_edit, onEditSchedule, action(ClickTaskAction.EDIT_TIME).enabled)
+                                if (legacy) {
+                                    if (recoverySession?.phase == LegacyRecoveryPhase.RECORDING) {
+                                        TaskIcon("暂停恢复", R.drawable.ic_task_pause, onPauseRecovery, !busy, accent = true)
+                                    } else {
+                                        TaskIcon(if (recoverySession == null) "重新录制" else "继续恢复",
+                                            R.drawable.ic_task_record, onRecover, action(ClickTaskAction.RECOVER).enabled &&
+                                                recoverySession?.phase != LegacyRecoveryPhase.SAVING, accent = true)
+                                    }
+                                } else if (!runState.active) {
+                                    TaskIcon("5 秒后试运行", R.drawable.ic_task_play, onTrial,
+                                        trial.enabled && (!needsPlaybackCapture || playbackCaptureReady), accent = true)
+                                }
+                            }
+                        }
+                    } else if (storageUnconfirmed) {
+                        Text("保存状态未确认，请稍后重试", color = colors.error)
+                    } else if (runState.lastTrialResult.isNotBlank()) {
+                        ResultLine("最近试运行", runState.lastTrialResult.removePrefix("试运行："))
+                    }
+                    if (recoverySession == null && (task == null || task.protection != null)) {
+                        Panel {
+                            val canRecord = !busy && !runState.active && !presentation.editingBlocked && !storageUnconfirmed
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("录制点击", style = MaterialTheme.typography.titleMedium)
+                                    if (pointCount > 0) Text("草稿 · $pointCount 步", color = colors.onSurfaceVariant)
+                                }
+                                if (pointCount > 0) TaskIcon("清空并重录", R.drawable.ic_task_restart, { onRecord(true) }, canRecord)
+                                TaskIcon(if (pointCount == 0) "开始录制" else "继续录制",
+                                    R.drawable.ic_task_record, { onRecord(false) }, canRecord, accent = true)
+                            }
+                            if (task == null) Text("录制后长按悬浮按钮设置定时任务", color = colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
                 }
-                Panel {
-                    SectionLabel("01", "录制点击")
-                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(pointCount.toString(), style = MaterialTheme.typography.headlineLarge, color = colors.primary)
-                        Text("个点击已录制", modifier = Modifier.padding(bottom = 4.dp), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                // Keep the stop action clear of the floating control at the top of the screen.
+                if (stoppingAvailable) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            if (runState.active) Text(runState.message, style = MaterialTheme.typography.titleMedium)
+                            runState.stopError?.let { Text(it, color = colors.error) }
+                        }
+                        TaskIcon("停止并停用", R.drawable.ic_task_stop, onEmergencyStop, accent = true, danger = true)
                     }
-                    Button(
-                        onClick = { onRecord(false) }, enabled = !busy && !runState.active && !presentation.editingBlocked && !storageUnconfirmed,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = MaterialTheme.shapes.medium
-                    ) { Text(if (recoverySession != null) "继续恢复录制" else if (pointCount == 0) "开始录制" else "继续录制") }
-                    if (pointCount > 0) {
-                        TextButton(onClick = { onRecord(true) }, enabled = !busy && !runState.active && !presentation.editingBlocked && !storageUnconfirmed, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                            Text("清空并重新录制")
-                        }
-                    }
-                }
-
-                Panel {
-                    SectionLabel("02", "定时任务")
-                    if (task == null) {
-                        Text("还没有定时任务", style = MaterialTheme.typography.titleMedium)
-                        Text("录制完成后，长按悬浮按钮，选择执行时间和重复日期。", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        Column(Modifier.fillMaxWidth().clickable(onClick = onTaskSummaryClick), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            Text(String.format(Locale.getDefault(), "%02d:%02d", task.hour, task.minute), style = MaterialTheme.typography.headlineLarge)
-                            Surface(color = if (presentation.scheduledEnabled) colors.primaryContainer else colors.background, shape = MaterialTheme.shapes.small) {
-                                Text(if (presentation.scheduledEnabled) "已启用" else "已停用", color = if (presentation.scheduledEnabled) colors.primary else colors.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
-                            }
-                        }
-                        val labels = mapOf(1 to "周日", 2 to "周一", 3 to "周二", 4 to "周三", 5 to "周四", 6 to "周五", 7 to "周六")
-                        val orderedDays = (2..7).toList() + 1
-                        Text(orderedDays.filter { it in task.days }.joinToString("、") { labels[it].orEmpty() }, style = MaterialTheme.typography.bodyMedium)
-                        val mode = if (task.screenshotRefs.isEmpty()) "旧任务按录制间隔点击" else "逐步截屏匹配，页面就绪后点击"
-                        Text("${task.points.size} 个点击 · $mode", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                        Text(if (task.protection == null) "旧版任务需要重新录制，才能启用。" else
-                            "已保护应用与屏幕方向 · ${task.timeZoneId} · 5 秒内未开始则跳过", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                            Text("\u70b9\u51fb\u67e5\u770b\u5f55\u5236\u622a\u56fe", color = colors.primary, style = MaterialTheme.typography.bodySmall)
-                        }
-                        if (task.protection == null) {
-                            Text("旧录制缺少目标应用、屏幕尺寸和方向信息，无法安全启用或试运行。时间和星期仍可修改。",
-                                color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                            Button(onClick = onRecover, enabled = action(ClickTaskAction.RECOVER).enabled,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                                Text(if (recoverySession == null) "重新录制" else "继续恢复")
-                            }
-                        }
-                        recoverySession?.let {
-                            Text(if (it.phase == LegacyRecoveryPhase.SAVING) "正在保存新的停用任务，原任务在保存成功前保留。"
-                                else if (it.phase == LegacyRecoveryPhase.PAUSED) "恢复已暂停，新录制草稿已保留。原任务在新任务保存成功前保留。"
-                                else "正在重新录制，原任务在新任务保存成功前保留。", style = MaterialTheme.typography.bodyMedium)
-                            if (it.phase == LegacyRecoveryPhase.RECORDING)
-                                TextButton(onClick = onPauseRecovery, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("暂停恢复") }
-                        }
-                        recoveryError?.let { Text(it, color = colors.error, style = MaterialTheme.typography.bodyMedium) }
-                        HorizontalDivider(color = colors.outlineVariant)
-                        Text("当前状态", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                        Text(presentation.title, style = MaterialTheme.typography.titleMedium)
-                        if (presentation.detail.isNotBlank()) {
-                            Text(presentation.detail, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        HorizontalDivider(color = colors.outlineVariant)
-                        Text("最近结果", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                        Text(outcome.ifBlank { "尚无执行结果" }, style = MaterialTheme.typography.bodyMedium)
-                        if (task.protection != null) RecoveryExplanation(task.scheduleId, presentation.recoveryHelp)
-                        val toggle = action(if (presentation.scheduledEnabled) ClickTaskAction.DISABLE else ClickTaskAction.ENABLE)
-                        val edit = action(ClickTaskAction.EDIT_TIME)
-                        val trial = action(ClickTaskAction.TRIAL)
-                        val delete = action(ClickTaskAction.DELETE)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            OutlinedButton(onClick = onEditSchedule, enabled = edit.enabled,
-                                shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, colors.outline),
-                                modifier = Modifier.heightIn(min = 48.dp)) { Text("修改时间") }
-                            OutlinedButton(onClick = onToggleTask, enabled = toggle.enabled, shape = MaterialTheme.shapes.medium,
-                                border = BorderStroke(1.dp, colors.outline), modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text(if (presentation.scheduledEnabled) "停用任务" else "启用任务")
-                            }
-                            TextButton(onClick = onDeleteTask, enabled = delete.enabled,
-                                colors = ButtonDefaults.textButtonColors(contentColor = colors.error), modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text("删除任务")
-                            }
-                        }
-                        if (needsPlaybackCapture) {
-                            Text("试运行或定时执行前请授权屏幕共享。授权后会持续共享屏幕，执行结束自动关闭。未授权时跳过点击。",
-                                color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                            OutlinedButton(onClick = onPlaybackCapture, enabled = trial.enabled) {
-                                Text(if (playbackCaptureReady) "关闭执行截屏" else "授权执行截屏")
-                            }
-                        }
-                        OutlinedButton(onClick = onTrial, enabled = trial.enabled && (!needsPlaybackCapture || playbackCaptureReady),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = MaterialTheme.shapes.medium) {
-                            Text("5 秒后试运行")
-                        }
-                        listOfNotNull(edit.reason, toggle.reason, trial.reason, delete.reason).distinct().forEach {
-                            Text(it, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                        }
-                        Text("试运行会真实点击，可先停用定时任务再测试，不消耗当天定时次数。", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-
-                if (runState.active || runState.lastTrialResult.isNotBlank() || task != null || runState.stopError != null) {
-                    Panel {
-                        SectionLabel("03", "执行控制")
-                        if (runState.active || !runState.manual || runState.lastTrialResult.isBlank()) {
-                            Text(runState.message, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        if (runState.lastTrialResult.isNotBlank()) {
-                            Text("最近试运行", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                            Text(runState.lastTrialResult, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        runState.stopError?.let { Text(it, color = colors.error, style = MaterialTheme.typography.bodyMedium) }
-                        Button(onClick = onEmergencyStop, enabled = runState.active || task?.enabled == true || runState.stopError != null,
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = MaterialTheme.shapes.medium) {
-                            Text("停止并停用")
-                        }
-                        Text("立即中断当前序列并停用定时任务。已发送的点击无法撤销。", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(onClick = onPrivacy, modifier = Modifier.heightIn(min = 48.dp)) { Text("隐私与权限说明") }
-                    TextButton(onClick = onHelp, modifier = Modifier.heightIn(min = 48.dp)) { Text("使用指南") }
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Panel(content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+private fun ActionHint(label: String, content: @Composable () -> Unit) {
+    TooltipBox(positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(label) } }, state = rememberTooltipState(), content = content)
+}
+
+@Composable
+private fun TaskIcon(label: String, icon: Int, onClick: () -> Unit, enabled: Boolean = true,
+                     accent: Boolean = false, danger: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    val tint = if (danger) colors.error else colors.primary
+    ActionHint(label) {
+        FilledIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp),
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = if (accent) tint else androidx.compose.ui.graphics.Color.Transparent,
+                contentColor = when {
+                    !accent -> tint
+                    danger -> colors.onError
+                    else -> colors.onPrimary
+                })) {
+            Icon(painterResource(icon), contentDescription = label)
+        }
+    }
+}
+
+private fun repeatDays(days: Set<Int>): String = when (days) {
+    (1..7).toSet() -> "每天"
+    (2..6).toSet() -> "周一至周五"
+    setOf(1, 7) -> "周末"
+    else -> "周" + ((2..7).toList() + 1).filter { it in days }.joinToString("、") { "日一二三四五六"[it - 1].toString() }
+}
+
+@Composable
+private fun ResultLine(label: String, result: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text(result, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
     }
 }
 
 @Composable
-private fun SectionLabel(number: String, title: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(number, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-        Text(title, style = MaterialTheme.typography.titleLarge)
+private fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
+        Column(modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
 
@@ -233,13 +248,12 @@ private fun RecoveryExplanation(scheduleId: String, help: RecoveryHelp) {
         RecoveryHelp.REENABLE -> "重新启用说明"
         RecoveryHelp.NONE -> return
     }
-    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.heightIn(min = 48.dp)) {
-        Text(if (expanded) "收起说明" else label)
-    }
+    TaskIcon(if (expanded) "收起说明" else label,
+        if (expanded) R.drawable.ic_task_close else R.drawable.ic_task_help, { expanded = !expanded })
     if (expanded) {
         val explanation = when (help) {
             RecoveryHelp.EXECUTION_PREPARATION -> "请亮屏解锁，打开录制时的目标应用并确认页面。已结束的本次计划不会自动重试；需要验证时，可使用 5 秒后试运行。"
-            RecoveryHelp.RECORD_AGAIN -> "旧录制无法继续安全使用。请向上查看现有录制入口，在目标页面重新录制，再长按悬浮按钮保存任务。展开说明不会清空录制或修改任务。"
+            RecoveryHelp.RECORD_AGAIN -> "在目标页面重新录制，再长按悬浮按钮保存任务。"
             RecoveryHelp.RESAVE_TIME_ZONE -> "当前时区与保存时不同。请通过现有悬浮按钮的长按设置入口重新选择并保存执行时间。展开说明不会修改时间。"
             RecoveryHelp.REENABLE -> "调度未成功建立。准备好目标页面后，可通过现有启用任务按钮重新启用；已开始过的当天计划不会自动重放。"
             RecoveryHelp.NONE -> ""

@@ -31,7 +31,7 @@ class ExactTimingPermissionUiTest {
     }
     private fun editWithoutEnabling(screenshot: String) {
         val before = f.store.load()!!
-        compose.onNodeWithText("修改时间").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("修改时间").performScrollTo().performClick()
         ScheduleEditorUi.time(minute = (before.minute + 1) % 60)
         ScheduleEditorUi.save()
         compose.waitUntil(5_000) { f.store.load()?.id != before.id }
@@ -48,11 +48,11 @@ class ExactTimingPermissionUiTest {
         f.store.saveAlarmState(task.id, ClickAlarmState(task.id, task.scheduleId, ClickAlarmStatus.NEEDS_ENABLE))
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitText("请启用定时任务")
-            compose.onNodeWithText("5 秒后试运行").performScrollTo().assertIsEnabled()
+            compose.onNodeWithContentDescription("5 秒后试运行").performScrollTo().assertIsEnabled()
             scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
             scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
             assertFalse(f.store.load()!!.enabled); assertNull(f.store.alarmState()!!.next)
-            compose.onNode(hasText("开始录制") or hasText("继续录制")).performScrollTo().assertIsEnabled()
+            compose.onNode(hasContentDescription("开始录制") or hasContentDescription("继续录制")).performScrollTo().assertIsEnabled()
         }
     }
     @Test fun hostDrivenPermissionRoundtrip() {
@@ -67,9 +67,9 @@ class ExactTimingPermissionUiTest {
                 assertFalse(AndroidClickAlarmPlatform(f.context).canSchedule())
                 ActivityScenario.launch(MainActivity::class.java).use {
                     waitText("开启闹钟和提醒")
-                    compose.onNodeWithText("修改时间").assertDoesNotExist()
-                    compose.onNodeWithText("开始录制").assertDoesNotExist()
-                    compose.onNodeWithText("5 秒后试运行").assertDoesNotExist()
+                    compose.onNodeWithContentDescription("修改时间").assertDoesNotExist()
+                    compose.onNodeWithContentDescription("开始录制").assertDoesNotExist()
+                    compose.onNodeWithContentDescription("5 秒后试运行").assertDoesNotExist()
                     f.shell("input keyevent KEYCODE_BACK")
                     waitText("开启闹钟和提醒")
                     assertFalse(f.store.load()!!.enabled); assertNull(f.store.alarmState()!!.next)
@@ -83,7 +83,7 @@ class ExactTimingPermissionUiTest {
                     scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
                     scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
                     assertFalse(f.store.load()!!.enabled); assertNull(f.store.alarmState()!!.next)
-                    compose.onNodeWithText("5 秒后试运行").performScrollTo().assertIsEnabled()
+                    compose.onNodeWithContentDescription("5 秒后试运行").performScrollTo().assertIsEnabled()
                     editWithoutEnabling("edit-regranted")
                     f.shell("screencap -p /sdcard/autoclick-task-status.png")
                 }

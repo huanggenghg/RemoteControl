@@ -159,6 +159,8 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
             }
         }
         ViewModelMain.recordedPointCount.observe(this) { pointCount = it }
+        // Resolve permissions before the first composition can dismiss a restored editor.
+        refreshGate()
         AccessibilityCoreService.onPointLongClickListener = this
         setContent {
             AutoclickTheme {
@@ -204,7 +206,6 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
                     onToggleTask = { if (allowed(if (presentation.scheduledEnabled) ClickTaskAction.DISABLE else ClickTaskAction.ENABLE)) task?.let { mutateTask {
                         controller.setEnabled(!presentation.scheduledEnabled)
                     } } },
-                    onDeleteTask = { if (allowed(ClickTaskAction.DELETE)) mutateTask { controller.delete() } },
                     onTrial = { if (allowed(ClickTaskAction.TRIAL)) trialCandidate = task },
                     onEmergencyStop = { ClickExecutionSession.emergencyStop(this@MainActivity) },
                     onEditSchedule = {
@@ -230,6 +231,12 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
                 editViewModel.candidate?.let { candidate ->
                     EditScheduleDialog(candidate, editViewModel.saving, editViewModel.error,
                         onDismiss = { editViewModel.dismiss() },
+                        onDelete = {
+                            if (candidate.id == task?.id && allowed(ClickTaskAction.DELETE)) {
+                                editViewModel.dismiss()
+                                mutateTask { controller.delete() }
+                            }
+                        },
                         onSave = { hour, minute, days ->
                             if (requireReady()) editViewModel.save(controller, hour, minute, days)
                         })
@@ -289,8 +296,8 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
             task = current
             storageUnconfirmed = false
             val timestamp = record?.recordedAt ?: 0L
-            val message = record?.message ?: "尚无执行结果"
-            outcome = message + if (timestamp > 0) "\n${DateFormat.getDateTimeInstance().format(Date(timestamp))}" else ""
+            val message = record?.message.orEmpty()
+            outcome = message + if (timestamp > 0) "\n${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(timestamp))}" else ""
             if (::recoveryViewModel.isInitialized) recoveryViewModel.onTaskChanged(current)
         } catch (failure: RecoveryStorageException) {
             storageUnconfirmed = true
@@ -404,9 +411,9 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
         val binding = confirmBinding ?: return
         if (recoveryViewModel.session == null) return
         binding.dialogTitle.text = "恢复旧版任务"
-        binding.dialogMessage.text = "保存成功后替换旧任务，并保持停用。请先试运行，再手动启用。"
+        binding.dialogMessage.visibility = android.view.View.VISIBLE
+        binding.dialogMessage.text = "确定后替换旧任务，保持停用。"
         binding.showScheduleError(recoveryViewModel.error)
-        binding.confirm.text = if (recoveryViewModel.busy) "正在保存…" else "保存并替换旧任务"
         binding.setScheduleBusy(recoveryViewModel.busy, saveAllowed = !storageUnconfirmed)
     }
 

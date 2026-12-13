@@ -1,5 +1,7 @@
 package com.lumostech.autoclick
 
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import android.app.UiAutomation
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.assertIsDisplayed
@@ -54,7 +56,7 @@ class ClickTaskStatusUiTest {
         shell("wm dismiss-keyguard")
         compose.waitUntil(10_000) { AccessibilityCoreService.accessibilityCoreService != null }
         runBlocking { ClickTaskController(context).delete() }
-        val target = Calendar.getInstance().apply { add(Calendar.MINUTE, 2); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+        val target = Calendar.getInstance().apply { add(Calendar.MINUTE, 10); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
         due = target.timeInMillis
         task = ClickTask("status-ui", target.get(Calendar.HOUR_OF_DAY), target.get(Calendar.MINUTE), (1..7).toSet(),
             listOf(ClickCounterPoint(300f, 300f, 0)),
@@ -72,6 +74,10 @@ class ClickTaskStatusUiTest {
 
     private fun waitFor(text: String) {
         compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun waitForIcon(label: String) {
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun capture(name: String) {
@@ -95,9 +101,10 @@ class ClickTaskStatusUiTest {
                                 it.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) }
                         ready
                     }
-                    waitFor("当前状态")
-                    for (text in listOf("当前状态", "最近结果", "停用任务"))
-                        compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+                    waitFor("定时任务")
+                    waitForIcon("停用任务")
+                    for (text in listOf("修改时间", "停用任务", "5 秒后试运行"))
+                        compose.onNodeWithContentDescription(text).performScrollTo().assertIsDisplayed()
                     capture(if (rotation == UiAutomation.ROTATION_FREEZE_0) "task-large-font" else "task-landscape")
                 }
             }
@@ -116,8 +123,9 @@ class ClickTaskStatusUiTest {
         assertTrue(store.recordOccurrenceOutcome(task.id, due - 86_400_000, false,
             "上次连接超时，未执行", ClickOutcomeReason.CONNECTION_TIMEOUT))
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitFor("当前状态")
-            compose.onNodeWithText("当前状态").performScrollTo().assertIsDisplayed()
+            waitForIcon("停用任务")
+            compose.onNodeWithText("下次：", substring = true).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithContentDescription("停止并停用").assertDoesNotExist()
             compose.onNodeWithText("最近结果").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("上次连接超时，未执行", substring = true).performScrollTo().assertIsDisplayed()
             capture("task-status")
@@ -130,22 +138,50 @@ class ClickTaskStatusUiTest {
         assertTrue(store.recordOccurrenceOutcome(task.id, due - 86_400_000, false,
             "屏幕尺寸或方向已改变", ClickOutcomeReason.DISPLAY_CHANGED))
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitFor("重新录制说明")
-            compose.onNodeWithText("重新录制说明").performScrollTo().performClick()
-            compose.onNodeWithText("查看现有录制入口", substring = true).performScrollTo().assertIsDisplayed()
+            waitForIcon("重新录制说明")
+            compose.onNodeWithContentDescription("重新录制说明").performScrollTo().performClick()
+            compose.onNodeWithText("在目标页面重新录制", substring = true).performScrollTo().assertIsDisplayed()
             capture("recovery-help")
             assertEquals(task, store.load())
             assertEquals(task.points, drafts.load())
-            compose.onNodeWithText("收起说明").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("收起说明").performScrollTo().performClick()
+        }
+    }
+
+    @Test fun taskCardOpensDetailsAndActionButtonsStayIndependent() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitForIcon("停用任务")
+            compose.onNodeWithContentDescription("录制截图").assertDoesNotExist()
+            compose.onNodeWithContentDescription("删除任务").assertDoesNotExist()
+            compose.onNodeWithContentDescription("修改时间").performScrollTo().performClick()
+            ScheduleEditorUi.assertOpen()
+            capture("edit-delete")
+            ScheduleEditorUi.deleteTask()
+            compose.onNodeWithText("删除定时任务？").assertIsDisplayed()
+            compose.onNodeWithText("取消").performClick()
+            ScheduleEditorUi.assertOpen()
+            ScheduleEditorUi.cancel()
+            ScheduleEditorUi.waitUntilClosed(compose)
+            compose.onNodeWithText("下次：", substring = true).performScrollTo().performClick()
+            waitFor("返回定时任务")
+            capture("task-details")
+            compose.onNodeWithText("返回定时任务").performClick()
+            waitForIcon("停用任务")
+            capture("task-card")
+            compose.onNodeWithContentDescription("修改时间").performScrollTo().performClick()
+            ScheduleEditorUi.deleteTask()
+            compose.onNodeWithText("删除").performClick()
+            ScheduleEditorUi.waitUntilClosed(compose)
+            compose.waitUntil(5_000) { store.load() == null }
+            compose.onNodeWithContentDescription("修改时间").assertDoesNotExist()
         }
     }
 
     @Test fun disabledScheduleDoesNotShowWaitingTime() {
         runBlocking { ClickTaskController(context).setEnabled(false) }
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitFor("当前状态")
-            compose.onNodeWithText("当前状态").performScrollTo()
-            assertTrue(compose.onAllNodesWithText("任务已停用").fetchSemanticsNodes().isNotEmpty())
+            waitFor("任务已停用")
+            compose.onNodeWithText("任务已停用").performScrollTo().assertIsDisplayed()
             assertTrue(compose.onAllNodesWithText("下次：", substring = true).fetchSemanticsNodes().isEmpty())
         }
     }
@@ -154,7 +190,7 @@ class ClickTaskStatusUiTest {
         assertTrue(store.recordOccurrenceOutcome(task.id, due - 86_400_000, false,
             "之前页面不符", ClickOutcomeReason.APP_CHANGED))
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitFor("当前状态")
+            waitFor("定时任务")
             scenario.moveToState(Lifecycle.State.CREATED)
             runBlocking { ClickTaskController(context).setEnabled(false) }
             scenario.moveToState(Lifecycle.State.RESUMED)
@@ -167,8 +203,8 @@ class ClickTaskStatusUiTest {
     @Test fun claimedProgressIsNotDisplayedAsRecentResult() {
         assertEquals(ClickExecutionClaim.CLAIMED, store.claimExecution(task.id, due))
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitFor("最近结果")
-            compose.onNodeWithText("尚无执行结果").performScrollTo().assertIsDisplayed()
+            waitFor("定时任务")
+            compose.onNodeWithText("最近结果").assertDoesNotExist()
             assertTrue(compose.onAllNodesWithText("正在执行点击").fetchSemanticsNodes().isEmpty())
         }
     }
@@ -178,8 +214,8 @@ class ClickTaskStatusUiTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             waitFor("最近结果")
             compose.onNodeWithText("最近结果").performScrollTo()
-            assertTrue(compose.onAllNodesWithText("重新录制说明").fetchSemanticsNodes().isEmpty())
-            assertTrue(compose.onAllNodesWithText("执行前准备").fetchSemanticsNodes().isEmpty())
+            assertTrue(compose.onAllNodesWithContentDescription("重新录制说明").fetchSemanticsNodes().isEmpty())
+            assertTrue(compose.onAllNodesWithContentDescription("执行前准备").fetchSemanticsNodes().isEmpty())
         }
     }
 }

@@ -73,13 +73,13 @@ class LegacyTaskRecoveryUiTest {
         else shell("settings --user 0 put system font_scale $fontScale")
     }
     @Test fun legacyButtonsExplainReasonAndExplanationCancelKeepsTaskAndDraft() {
-        compose.onNodeWithText("旧版任务需要重新录制，才能启用。").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("修改时间").performScrollTo().assertIsEnabled()
-        compose.onNodeWithText("启用任务").assertIsNotEnabled()
-        compose.onNodeWithText("5 秒后试运行").assertIsNotEnabled()
+        compose.onNodeWithText("旧版任务需重新录制").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("修改时间").performScrollTo().assertIsEnabled()
+        compose.onNodeWithContentDescription("启用任务").assertDoesNotExist()
+        compose.onNodeWithContentDescription("5 秒后试运行").assertDoesNotExist()
         val draft = ClickSequenceStore(context).load()
         capture("legacy-reason")
-        compose.onNodeWithText("重新录制").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("重新录制").performScrollTo().performClick()
         compose.onNodeWithText("重新录制旧版任务").assertIsDisplayed()
         capture("legacy-explanation")
         compose.onNodeWithText("取消").performClick()
@@ -91,7 +91,7 @@ class LegacyTaskRecoveryUiTest {
         if (InstrumentationRegistry.getArguments().getString("uiScreenshots") == "true") shell("screencap -p /sdcard/autoclick-$name.png")
     }
     private fun begin() {
-        compose.onNodeWithText("重新录制").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("重新录制").performScrollTo().performClick()
         compose.onNodeWithText("开始重新录制").performClick()
         compose.waitUntil(5_000) { !model.busy && model.session != null }
         assertNull(model.error)
@@ -125,7 +125,7 @@ class LegacyTaskRecoveryUiTest {
 
     @Test fun legacyTimeAndWeekdaysCanBeEditedWithoutClearingDraft() {
         val draft = ClickSequenceStore(context).load()
-        compose.onNodeWithText("修改时间").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("修改时间").performScrollTo().performClick()
         ScheduleEditorUi.time(hour = 18)
         ScheduleEditorUi.time(minute = 20)
         ScheduleEditorUi.toggleDay(2)
@@ -142,14 +142,37 @@ class LegacyTaskRecoveryUiTest {
     @Test fun pauseAndContinuePreserveTheNewRecordingAndOriginalTask() {
         begin(); recordOne()
         val before = ClickSequenceStore(context).loadSnapshot()
-        compose.onNodeWithText("暂停恢复").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("暂停恢复").performScrollTo().performClick()
         compose.waitUntil(5_000) { model.session?.phase == LegacyRecoveryPhase.PAUSED && !model.busy }
         assertEquals(before, ClickSequenceStore(context).loadSnapshot())
         assertEquals(source, store.load())
-        compose.onNodeWithText("继续恢复").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("继续恢复").performScrollTo().performClick()
         compose.onNodeWithText("继续录制").performClick()
         compose.waitUntil(5_000) { model.session?.phase == LegacyRecoveryPhase.RECORDING && !model.busy }
         assertEquals(before, ClickSequenceStore(context).loadSnapshot())
+    }
+
+    @Test fun longPressOpensCompactTimePanelAndCancelReturnsToRecording() {
+        store.clear()
+        instrumentation.runOnMainSync { AccessibilityCoreService.accessibilityCoreService!!.startRecording() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("开始录制").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("开始录制").performScrollTo().performClick()
+        recordOne()
+        tap(overlay(), long = true)
+        compose.waitUntil(10_000) { ViewModelMain.isShowCustomFloatWindow.value == true && panel().isShown }
+        instrumentation.runOnMainSync {
+            val root = panel()
+            assertEquals("设置时间", root.findViewById<android.widget.TextView>(R.id.dialog_title).text.toString())
+            assertEquals("取消", root.findViewById<android.widget.TextView>(R.id.cancel).text.toString())
+            assertEquals("确定", root.findViewById<android.widget.TextView>(R.id.confirm).text.toString())
+            assertFalse(root.findViewById<View>(R.id.delete_task).isShown)
+            assertFalse(root.findViewById<View>(R.id.dialog_message).isShown)
+            assertFalse(root.findViewById<View>(R.id.schedule_time_zone).isShown)
+        }
+        capture("record-time")
+        tap(panel().findViewById(R.id.cancel))
+        compose.waitUntil(5_000) { ViewModelMain.isShowCustomFloatWindow.value == false && ViewModelMain.isShowFloatWindow.value == true }
+        assertNull(store.load())
     }
 
     @Test fun rotatingPanelPreservesTimeDraftAndLargeFontCanReachSave() {
@@ -207,7 +230,7 @@ class LegacyTaskRecoveryUiTest {
         val draft = ClickSequenceStore(context).loadSnapshot()
         shell("appops set ${context.packageName} SYSTEM_ALERT_WINDOW deny")
         compose.waitUntil(5_000) { compose.onAllNodesWithText("开启悬浮窗").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("重新录制").assertDoesNotExist()
+        compose.onNodeWithContentDescription("重新录制").assertDoesNotExist()
         compose.onNodeWithText("开启悬浮窗").performClick()
         compose.waitUntil(5_000) { automation.rootInActiveWindow?.packageName?.toString() == "com.android.settings" }
         assertEquals(source, store.load())
@@ -257,12 +280,12 @@ class LegacyTaskRecoveryUiTest {
         try {
             compose.waitUntil(5_000) { compose.onAllNodesWithText("保存状态未确认").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("09:30").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("修改时间").performScrollTo().assertIsNotEnabled()
-            compose.onNodeWithText("删除任务").assertIsNotEnabled()
+            compose.onNodeWithContentDescription("修改时间").performScrollTo().assertIsNotEnabled()
+            compose.onNodeWithContentDescription("删除任务").assertDoesNotExist()
             compose.onNodeWithText("还没有定时任务").assertDoesNotExist()
         } finally { file.delete() }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("保存状态未确认").fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithText("修改时间").assertIsEnabled()
+        compose.onNodeWithContentDescription("修改时间").assertIsEnabled()
         assertEquals(source, store.load())
     }
 
@@ -321,7 +344,7 @@ class LegacyTaskRecoveryUiTest {
         capture("legacy-trial-result")
         android.util.Log.i("AutoclickQuickCheck", "legacy recoveredDisabled=true oldDeliveries=2 automaticClicks=0 realTrialClicks=${received.get()}")
         scenario!!.recreate()
-        compose.onNodeWithText("启用任务").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("启用任务").performScrollTo().performClick()
         compose.waitUntil(5_000) { store.load()?.enabled == true && store.alarmState()?.next != null }
         assertTrue(store.alarmState()!!.next!!.scheduledAt > System.currentTimeMillis())
         assertEquals(saved.scheduleId, store.load()!!.scheduleId)

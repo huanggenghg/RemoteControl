@@ -27,7 +27,6 @@ internal fun LayoutConfirmBinding.configureScheduleEditor(hour: Int, minute: Int
     timePicker.hour = hour
     timePicker.minute = minute
     weekdaysPicker.setSelectedDays(days.sorted())
-    setScheduleTimeZone(TimeZone.getDefault().id)
     timePicker.setOnTimeChangedListener { _, h, m ->
         showScheduleError(null)
         onChanged(ScheduleSelection(h, m, weekdaysPicker.selectedDays.toSet()))
@@ -44,9 +43,10 @@ internal fun LayoutConfirmBinding.readScheduleSelection(): ScheduleSelection {
     return ScheduleSelection(timePicker.hour, timePicker.minute, weekdaysPicker.selectedDays.toSet())
 }
 
-internal fun LayoutConfirmBinding.setScheduleTimeZone(timeZoneId: String, warnIfChanged: Boolean = false) {
+internal fun LayoutConfirmBinding.setScheduleTimeZone(timeZoneId: String) {
     scheduleTimeZone.text = root.context.getString(R.string.schedule_saved_time_zone, timeZoneId)
-    scheduleZoneWarning.isVisible = warnIfChanged && timeZoneId != TimeZone.getDefault().id
+    scheduleZoneWarning.isVisible = timeZoneId != TimeZone.getDefault().id
+    scheduleTimeZone.isVisible = scheduleZoneWarning.isVisible
 }
 
 internal fun LayoutConfirmBinding.showScheduleError(message: String?) {
@@ -55,6 +55,7 @@ internal fun LayoutConfirmBinding.showScheduleError(message: String?) {
 }
 
 internal fun LayoutConfirmBinding.setScheduleBusy(busy: Boolean, saveAllowed: Boolean = true) {
+    confirm.text = if (busy) "保存中…" else "确定"
     confirm.isEnabled = !busy && saveAllowed
     cancel.isEnabled = !busy
     timePicker.isEnabled = !busy

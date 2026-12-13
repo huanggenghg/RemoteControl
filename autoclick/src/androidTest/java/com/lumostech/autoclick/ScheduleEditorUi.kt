@@ -10,6 +10,7 @@ import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.*
 import org.hamcrest.Matcher
 import org.hamcrest.Matchers.allOf
@@ -47,14 +48,27 @@ internal object ScheduleEditorUi {
     fun day(day: Int) = onView(allOf(withTagValue(equalTo(day)), isDescendantOfA(withId(R.id.weekdaysPicker))))
     fun toggleDay(day: Int) = day(day).perform(scrollTo(), click())
     fun assertDaySelected(day: Int) = day(day).check(matches(isSelected()))
-    fun save() = onView(withId(R.id.confirm)).perform(scrollTo(), click())
-    fun cancel() = onView(withId(R.id.cancel)).perform(scrollTo(), click())
-    fun assertOpen() = onView(withId(R.id.dialog_title)).check(matches(withText("修改任务时间")))
+    fun save() = onView(withId(R.id.confirm)).inRoot(isDialog()).perform(scrollTo(), click())
+    fun deleteTask() = onView(withId(R.id.delete_task)).inRoot(isDialog()).perform(scrollTo(), click())
+    fun cancel() = onView(withId(R.id.cancel)).inRoot(isDialog()).perform(scrollTo(), click())
+    fun assertOpen() = onView(withId(R.id.dialog_title)).inRoot(isDialog()).check(matches(withText("修改时间")))
+    fun assertCompactEditor() {
+        for (id in listOf(R.id.dialog_message, R.id.schedule_time_zone,
+            R.id.schedule_zone_warning)) {
+            onView(withId(id)).check(matches(withEffectiveVisibility(Visibility.GONE)))
+        }
+        onView(withId(R.id.confirm)).check(matches(withText("确定")))
+        onView(withId(R.id.cancel)).check(matches(withText("取消")))
+    }
     fun assertClosed() = onView(withId(R.id.dialog_title)).check(doesNotExist())
-    fun assertSaveDisplayed() = onView(withId(R.id.confirm)).perform(scrollTo()).check(matches(isDisplayed()))
+    fun assertSaveDisplayed() = onView(withId(R.id.confirm))
+        .inRoot(isDialog())
+        .perform(scrollTo()).check(matches(isDisplayed()))
     fun assertSaving() {
-        onView(withId(R.id.confirm)).perform(scrollTo()).check(matches(allOf(withText("正在保存…"), not(isEnabled()))))
-        onView(withId(R.id.cancel)).perform(scrollTo()).check(matches(not(isEnabled())))
+        onView(withId(R.id.confirm)).inRoot(isDialog()).perform(scrollTo()).check(matches(not(isEnabled())))
+        onView(withId(R.id.confirm)).check(matches(withText("保存中…")))
+        onView(withId(R.id.delete_task)).check(matches(not(isEnabled())))
+        onView(withId(R.id.cancel)).inRoot(isDialog()).perform(scrollTo()).check(matches(not(isEnabled())))
         onView(withId(R.id.timePicker)).check(matches(not(isEnabled())))
     }
     fun assertError(message: String) = onView(withId(R.id.schedule_error)).perform(scrollTo())
