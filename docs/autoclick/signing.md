@@ -1,5 +1,15 @@
 # AutoClick 正式签名
 
+## 1.0.2 商店版（版本号 4）
+
+2026-12-20 经发布者确认，保留 com.lumostech.autoclick 并切换至新正式签名。1.0.1 和同包名调试版不可直接覆盖安装，卸载前须提示本机任务与截图会丢失。独立内测版不受影响。
+
+当前公开证书和指纹位于 autoclick/release-certificate.pem 与 autoclick/release-certificate.sha256。商店签名 SHA-256 为 46e760b969bd227ae11a71c6def62ca835c77c5a0c33ee9e48276acb72186c28。历史证书另存为 autoclick/release-1.0.1-certificate.pem 和同名 .sha256 文件。
+
+密钥和签名配置保存在发布机用户的 LocalAppData 下 AutoClick-Store-Signing/key 目录，独立备份待完成。后续构建使用该目录的 signing.properties 配置四项 AUTOCLICK 签名环境变量或安全导入本机受忽略的签名配置。禁止覆盖私钥或将其放进市场资料。正式版开启 R8，mapping.txt 按 APK SHA-256 私存于 AutoClick-Store-Signing/mapping 下，未随包分发。
+
+## 1.0.1 历史记录（以下路径和操作为当时状态）
+
 2026-11-11，按发布者要求创建首个正式签名密钥，并通过 Gradle Release 构建及实际 APK 签名验证。后续版本继续沿用该密钥。
 
 | 项目 | 值 |

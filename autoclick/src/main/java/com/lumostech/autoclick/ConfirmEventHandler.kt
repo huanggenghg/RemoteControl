@@ -89,15 +89,18 @@ class ConfirmEventHandler(
         }
     }
 
-    fun onCancelClick(view: View) {
+    fun onDismissClick(view: View) {
         if (saving || recoveryViewModel?.busy == true || !requirePermissions()) return
+        rememberRecoverySelection()
+        RecordingOverlayDismissal.dismiss(view.context)
+    }
+
+    private fun rememberRecoverySelection() {
         recoveryViewModel?.session?.let {
             if (recoveryViewModel.busy) return
             val selection = binding.readScheduleSelection()
             recoveryViewModel.updateTime(selection.hour, selection.minute, selection.days)
         }
-        ViewModelMain.isShowCustomFloatWindow.value = false
-        ViewModelMain.isShowFloatWindow.value = true
     }
 
     private fun showRecordingError(view: View, message: String) = Toast.makeText(view.context, message, Toast.LENGTH_LONG).show()

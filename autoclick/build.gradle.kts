@@ -19,6 +19,10 @@ val releaseStore = releaseValue("storeFile", "AUTOCLICK_KEYSTORE_PATH")
 val releaseStorePassword = releaseValue("storePassword", "AUTOCLICK_KEYSTORE_PASSWORD")
 val releaseAlias = releaseValue("keyAlias", "AUTOCLICK_KEY_ALIAS")
 val releaseKeyPassword = releaseValue("keyPassword", "AUTOCLICK_KEY_PASSWORD")
+// The beta is a separate install. Never fall back to the production or debug certificate.
+val betaProperties = providers.environmentVariable("AUTOCLICK_BETA_SIGNING_FILE").orNull?.let { path ->
+    Properties().apply { file(path).inputStream().use { load(it) } }
+}
 val releaseSigningReady = listOf(releaseStore, releaseStorePassword, releaseAlias, releaseKeyPassword).all { it != null }
 require(releaseSigningReady || listOf(releaseStore, releaseStorePassword, releaseAlias, releaseKeyPassword).all { it == null }) {
     "AutoClick release signing is incomplete. Configure all four AUTOCLICK_* signing variables or autoclick/signing.properties."
@@ -32,13 +36,23 @@ android {
         applicationId = "com.lumostech.autoclick"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 4
+        versionName = "1.0.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
+        betaProperties?.let { config ->
+            create("offlineBeta") {
+                storeFile = file(config.getProperty("storeFile"))
+                storePassword = config.getProperty("storePassword")
+                keyAlias = config.getProperty("keyAlias")
+                keyPassword = config.getProperty("keyPassword")
+                enableV1Signing = true
+                enableV2Signing = true
+            }
+        }
         if (releaseSigningReady) create("offlineRelease") {
             storeFile = project.file(requireNotNull(releaseStore))
             storePassword = releaseStorePassword
@@ -53,11 +67,19 @@ android {
         release {
             // An unconfigured developer build stays unsigned; no debug-key fallback.
             if (releaseSigningReady) signingConfig = signingConfigs.getByName("offlineRelease")
-            isMinifyEnabled = false
+            isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+        create("beta") {
+            initWith(getByName("release"))
+            isMinifyEnabled = false
+            applicationIdSuffix = ".beta"
+            versionNameSuffix = "-beta"
+            signingConfig = signingConfigs.findByName("offlineBeta")
+            matchingFallbacks += "release"
         }
     }
     compileOptions {

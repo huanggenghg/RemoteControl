@@ -1,5 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_enabled="false"><shape><solid android:color="@color/ac_disabled" /><corners android:radius="14dp" /></shape></item>
-    <item android:state_pressed="true"><shape><solid android:color="@color/ac_primary_pressed" /><corners android:radius="14dp" /></shape></item>
-    <item><shape><solid android:color="@color/ac_primary" /><corners android:radius="14dp" /></shape></item>
+    <item android:state_enabled="false">
+        <shape android:shape="rectangle">
+            <solid android:color="#D9DCE1" />
+            <corners android:radius="24dp" />
+            <stroke android:width="0.8dp" android:color="#33FFFFFF" />
+        </shape>
+    </item>
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <solid android:color="#0062CB" />
+            <corners android:radius="24dp" />
+            <stroke android:width="0.8dp" android:color="#26000000" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#0071E3" />
+            <corners android:radius="24dp" />
+            <stroke android:width="0.8dp" android:color="#59FFFFFF" />
+        </shape>
+    </item>
 </selector>

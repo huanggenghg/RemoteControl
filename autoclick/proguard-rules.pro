@@ -19,3 +19,9 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# WorkManager persists worker class names and constructs them on a later launch.
+-keep class com.lumostech.autoclick.ClickPeriodicWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

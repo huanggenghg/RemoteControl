@@ -3,8 +3,9 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/rs_bg">
+    android:background="@color/glass_dark_page">
 
+    <!-- Remote video is the content layer; all controls float above it as smoked glass. -->
     <FrameLayout
         android:id="@+id/remoteUserView"
         android:layout_width="0dp"
@@ -16,184 +17,211 @@
 
     <ImageView
         android:id="@+id/iv_monitor"
-        android:layout_width="72dp"
-        android:layout_height="72dp"
+        android:layout_width="96dp"
+        android:layout_height="96dp"
+        android:background="@drawable/bg_glass_tile_dark"
         android:importantForAccessibility="no"
+        android:padding="26dp"
         android:src="@drawable/ic_remote_monitor"
         app:layout_constraintBottom_toTopOf="@id/tv_monitor"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintVertical_chainStyle="packed"
-        app:tint="#8CA0B8" />
+        app:tint="#EDF4FF" />
 
     <TextView
         android:id="@+id/tv_monitor"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:background="@drawable/bg_pill_hint"
-        android:paddingStart="12dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="6dp"
+        android:layout_marginTop="18dp"
+        android:background="@drawable/bg_glass_pill_dark"
+        android:fontFamily="sans-serif"
+        android:gravity="center"
+        android:maxWidth="300dp"
+        android:paddingStart="18dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="18dp"
+        android:paddingBottom="10dp"
         android:text="已连接远程设备"
-        android:textColor="#E6EEF8"
-        android:textSize="14sp"
+        android:textColor="@color/glass_on_dark"
+        android:textFontWeight="600"
+        android:textSize="15sp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/iv_monitor" />
 
+    <!-- Collapsible scroll pad; the handles stay at the edges when controls are tucked away. -->
     <ImageButton
         android:id="@+id/scrollUp"
-        android:layout_width="68dp"
-        android:layout_height="68dp"
-        android:layout_marginTop="8dp"
+        android:layout_width="60dp"
+        android:layout_height="60dp"
+        android:layout_marginTop="6dp"
         android:layout_marginEnd="8dp"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/bg_circle_dark"
-        android:importantForAccessibility="no"
-        android:padding="16dp"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/bg_glass_circle_dark"
+        android:contentDescription="向上滚动"
+        android:elevation="8dp"
+        android:padding="18dp"
         android:src="@drawable/ic_chevron_up"
         app:layout_constraintBottom_toTopOf="@id/scrollDown"
         app:layout_constraintStart_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_chainStyle="packed" />
+        app:layout_constraintVertical_chainStyle="packed"
+        app:tint="@color/glass_on_dark" />
 
     <ImageButton
         android:id="@+id/scrollDown"
-        android:layout_width="68dp"
-        android:layout_height="68dp"
-        android:layout_marginTop="8dp"
+        android:layout_width="60dp"
+        android:layout_height="60dp"
+        android:layout_marginTop="6dp"
         android:layout_marginEnd="8dp"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/bg_circle_dark"
-        android:importantForAccessibility="no"
-        android:padding="16dp"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/bg_glass_circle_dark"
+        android:contentDescription="向下滚动"
+        android:elevation="8dp"
+        android:padding="18dp"
         android:src="@drawable/ic_chevron_down"
         app:layout_constraintBottom_toTopOf="@id/scrollLeft"
         app:layout_constraintStart_toEndOf="parent"
         app:layout_constraintTop_toBottomOf="@id/scrollUp"
-        app:tint="@color/rs_text" />
+        app:tint="@color/glass_on_dark" />
 
     <ImageButton
         android:id="@+id/scrollLeft"
-        android:layout_width="68dp"
-        android:layout_height="68dp"
-        android:layout_marginTop="8dp"
+        android:layout_width="60dp"
+        android:layout_height="60dp"
+        android:layout_marginTop="6dp"
         android:layout_marginEnd="8dp"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/bg_circle_dark"
-        android:importantForAccessibility="no"
-        android:padding="16dp"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/bg_glass_circle_dark"
+        android:contentDescription="向左滚动"
+        android:elevation="8dp"
+        android:padding="18dp"
         android:src="@drawable/ic_chevron_left"
         app:layout_constraintBottom_toTopOf="@id/scrollRight"
         app:layout_constraintStart_toEndOf="parent"
         app:layout_constraintTop_toBottomOf="@id/scrollDown"
-        app:tint="@color/rs_text" />
+        app:tint="@color/glass_on_dark" />
 
     <ImageButton
         android:id="@+id/scrollRight"
-        android:layout_width="68dp"
-        android:layout_height="68dp"
-        android:layout_marginTop="8dp"
+        android:layout_width="60dp"
+        android:layout_height="60dp"
+        android:layout_marginTop="6dp"
         android:layout_marginEnd="8dp"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/bg_circle_dark"
-        android:importantForAccessibility="no"
-        android:padding="16dp"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/bg_glass_circle_dark"
+        android:contentDescription="向右滚动"
+        android:elevation="8dp"
+        android:padding="18dp"
         android:src="@drawable/ic_chevron_right"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toEndOf="parent"
         app:layout_constraintTop_toBottomOf="@id/scrollLeft"
-        app:tint="@color/rs_text" />
+        app:tint="@color/glass_on_dark" />
 
     <ImageButton
         android:id="@+id/more_hor"
-        android:layout_width="24dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:layout_marginTop="8dp"
-        android:background="@drawable/bg_rect_dark"
-        android:importantForAccessibility="no"
-        android:padding="16dp"
-        android:tag="left"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginEnd="8dp"
+        android:background="@drawable/bg_glass_handle_dark"
+        android:contentDescription="展开或收起方向控制"
+        android:elevation="8dp"
+        android:padding="10dp"
         android:src="@drawable/ic_chevron_left"
+        android:tag="left"
         app:layout_constraintBottom_toBottomOf="@id/scrollRight"
         app:layout_constraintEnd_toStartOf="@id/scrollUp"
-        app:layout_constraintTop_toTopOf="@id/scrollUp" />
+        app:layout_constraintTop_toTopOf="@id/scrollUp"
+        app:tint="@color/glass_on_dark" />
 
-    <ImageButton
-        android:id="@+id/exit"
-        android:layout_width="68dp"
-        android:layout_height="68dp"
-        android:layout_marginBottom="16dp"
-        android:background="@drawable/bg_circle_primary_red"
-        android:importantForAccessibility="no"
-        android:padding="18dp"
-        android:src="@drawable/ic_call_end"
-        app:layout_constraintTop_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@id/back"
-        app:layout_constraintHorizontal_chainStyle="spread"
-        app:layout_constraintStart_toStartOf="parent" />
-
-    <ImageButton
-        android:id="@+id/back"
-        android:layout_width="68dp"
-        android:layout_height="68dp"
-        android:layout_marginBottom="16dp"
-        android:background="@drawable/bg_circle_dark"
-        android:importantForAccessibility="no"
-        android:padding="16dp"
-        android:src="@drawable/ic_back"
-        app:layout_constraintTop_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@id/home"
-        app:layout_constraintStart_toEndOf="@id/exit"
-        app:tint="@color/rs_text" />
-
-    <ImageButton
-        android:id="@+id/home"
-        android:layout_width="68dp"
-        android:layout_height="68dp"
-        android:layout_marginBottom="16dp"
-        android:background="@drawable/bg_circle_dark"
-        android:importantForAccessibility="no"
-        android:padding="16dp"
-        android:src="@drawable/ic_home"
-        app:layout_constraintTop_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@id/recents"
-        app:layout_constraintStart_toEndOf="@id/back"
-        app:tint="@color/rs_text" />
-
-    <ImageButton
-        android:id="@+id/recents"
-        android:layout_width="68dp"
-        android:layout_height="68dp"
-        android:layout_marginBottom="16dp"
-        android:background="@drawable/bg_circle_dark"
-        android:importantForAccessibility="no"
-        android:padding="16dp"
-        android:src="@drawable/ic_recents"
-        app:layout_constraintTop_toBottomOf="parent"
+    <!-- Navigation dock: back / home / recents as one glass capsule, end-call as its own control. -->
+    <LinearLayout
+        android:id="@+id/bottom_controls"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toEndOf="@id/home"
-        app:tint="@color/rs_text" />
+        app:layout_constraintHorizontal_bias="0.5"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="parent">
+
+        <LinearLayout
+            android:id="@+id/navigation_dock"
+            android:layout_width="wrap_content"
+            android:layout_height="60dp"
+            android:background="@drawable/bg_glass_dock_dark"
+            android:elevation="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="4dp">
+
+            <ImageButton
+                android:id="@+id/back"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:background="@drawable/bg_dock_button_dark"
+                android:contentDescription="返回"
+                android:padding="14dp"
+                android:src="@drawable/ic_back"
+                app:tint="@color/glass_on_dark" />
+
+            <ImageButton
+                android:id="@+id/home"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:background="@drawable/bg_dock_button_dark"
+                android:contentDescription="主屏幕"
+                android:padding="14dp"
+                android:src="@drawable/ic_home"
+                app:tint="@color/glass_on_dark" />
+
+            <ImageButton
+                android:id="@+id/recents"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:background="@drawable/bg_dock_button_dark"
+                android:contentDescription="最近任务"
+                android:padding="14dp"
+                android:src="@drawable/ic_recents"
+                app:tint="@color/glass_on_dark" />
+        </LinearLayout>
+
+        <Space
+            android:layout_width="10dp"
+            android:layout_height="1dp" />
+
+        <ImageButton
+            android:id="@+id/exit"
+            android:layout_width="60dp"
+            android:layout_height="60dp"
+            android:background="@drawable/bg_glass_circle_red"
+            android:contentDescription="结束远程控制"
+            android:elevation="10dp"
+            android:padding="17dp"
+            android:src="@drawable/ic_call_end"
+            app:tint="@color/glass_on_dark" />
+    </LinearLayout>
 
     <ImageButton
         android:id="@+id/more_ver"
-        android:layout_width="wrap_content"
-        android:layout_height="24dp"
-        android:layout_marginStart="8dp"
-        android:layout_marginTop="8dp"
-        android:background="@drawable/bg_rect_dark"
-        android:importantForAccessibility="no"
-        android:padding="16dp"
-        android:tag="up"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/bg_glass_handle_dark"
+        android:contentDescription="展开或收起导航按键"
+        android:elevation="8dp"
+        android:padding="10dp"
         android:src="@drawable/ic_chevron_up"
-        app:layout_constraintBottom_toTopOf="@id/exit"
-        app:layout_constraintEnd_toEndOf="@id/recents"
-        app:layout_constraintStart_toStartOf="@id/exit" />
+        android:tag="up"
+        app:layout_constraintBottom_toTopOf="@id/bottom_controls"
+        app:layout_constraintEnd_toEndOf="@id/bottom_controls"
+        app:tint="@color/glass_on_dark" />
 
     <androidx.constraintlayout.widget.Group
         android:id="@+id/group_directional_controls"

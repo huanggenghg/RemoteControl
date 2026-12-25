@@ -2,6 +2,7 @@ package com.lumostech.autoclick
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Bitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -13,6 +14,8 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import com.lumostech.accessibilitycore.ClickCounterPoint
 import com.lumostech.accessibilitycore.ClickSequenceStore
 import com.lumostech.accessibilitycore.ClickRecordingProtection
+import com.lumostech.accessibilitycore.RecordedClickSnapshot
+import com.lumostech.autoclick.screenshot.ClickScreenshotRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -46,6 +49,44 @@ class ClickTaskIntegrationTest {
         assertEquals(task, ClickTaskStore(context).load())
         assertEquals(points, ClickSequenceStore(context).load())
         assertEquals(task.protection, ClickSequenceStore(context).loadProtection())
+    }
+
+    @Test fun deleteClearsCorrespondingRecordingAndImagesOnReopen() = runBlocking {
+        val repository = ClickScreenshotRepository(context)
+        val bitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        val refs = try { points.indices.map { repository.write("deleteTest", it, bitmap) } }
+            finally { bitmap.recycle() }
+        try {
+            assertTrue(ClickSequenceStore(context).saveRecording(points, task.protection, refs))
+            assertTrue(store.save(task.copy(screenshotRefs = refs)))
+            ClickTaskController(context).delete()
+            assertNull(ClickTaskStore(context).load())
+            assertEquals(RecordedClickSnapshot(null, emptyList(), null), ClickSequenceStore(context).loadSnapshot())
+            refs.forEach { assertNull(repository.load(it)) }
+        } finally { repository.delete(refs) }
+    }
+
+    @Test fun deletePreservesNewRecordingAndItsSharedImages() = runBlocking {
+        val repository = ClickScreenshotRepository(context)
+        val bitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        val refs = try { (0..2).map { repository.write("sharedTest", it, bitmap) } }
+            finally { bitmap.recycle() }
+        try {
+            val draft = RecordedClickSnapshot(null, points, task.protection, listOf(refs[0], refs[2]))
+            assertTrue(ClickSequenceStore(context).saveRecording(points, task.protection, draft.screenshotRefs))
+            assertTrue(store.save(task.copy(screenshotRefs = refs.take(2))))
+            ClickTaskController(context).delete()
+            assertEquals(draft, ClickSequenceStore(context).loadSnapshot())
+            assertNull(repository.load(refs[1]))
+            draft.screenshotRefs.forEach { assertNotNull(repository.load(it)?.also { image -> image.recycle() }) }
+        } finally { repository.delete(refs) }
+    }
+
+    @Test fun deleteClearsMatchingLegacyRecordingWithoutScreenshots() = runBlocking {
+        ClickSequenceStore(context).save(points, task.protection)
+        assertTrue(store.save(task))
+        ClickTaskController(context).delete()
+        assertEquals(RecordedClickSnapshot(null, emptyList(), null), ClickSequenceStore(context).loadSnapshot())
     }
 
     @Test

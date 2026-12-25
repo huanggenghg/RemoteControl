@@ -1,7 +1,7 @@
 package com.lumostech.autoclick
 
-import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -20,34 +20,43 @@ internal class ClickExecutionOverlay(private val service: AccessibilityCoreServi
     private val density = service.resources.displayMetrics.density
     private fun dp(value: Int) = (value * density).toInt()
     private val status = TextView(service).apply {
-        textSize = 14f
-        setTextColor(Color.rgb(30, 45, 42))
+        textSize = 13f
+        setTextColor(Color.rgb(17, 17, 19))
         gravity = Gravity.CENTER
         isSingleLine = true
     }
     val view = LinearLayout(service).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(8), dp(4), dp(8), dp(4))
+        setPadding(dp(10), dp(8), dp(10), dp(8))
+        elevation = dp(12).toFloat()
         background = GradientDrawable().apply {
-            setColor(Color.rgb(246, 249, 246))
-            cornerRadius = dp(12).toFloat()
-            setStroke(dp(1), Color.rgb(128, 143, 136))
+            setColor(Color.argb(244, 255, 255, 255))
+            cornerRadius = dp(26).toFloat()
+            setStroke(dp(1), Color.argb(31, 17, 17, 19))
         }
-        addView(status, LinearLayout.LayoutParams(-1, dp(28)))
+        addView(status, LinearLayout.LayoutParams(-1, dp(24)))
         addView(Button(service).apply {
             text = "停止并停用"
-            textSize = 16f
+            textSize = 15f
+            isAllCaps = false
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            backgroundTintList = ColorStateList.valueOf(Color.rgb(150, 55, 48))
+            elevation = dp(4).toFloat()
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(217, 45, 32))
+                cornerRadius = dp(24).toFloat()
+                setStroke(dp(1), Color.argb(96, 255, 255, 255))
+            }
             setOnClickListener { onStop() }
-        }, LinearLayout.LayoutParams(-1, dp(52)))
+        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(4) })
     }
 
     fun show(task: ClickTask): Boolean {
         if (!AppPermissions.read(service).granted) return false
         val protection = task.protection ?: return false
-        val width = dp(200).coerceAtMost(protection.width)
-        val height = dp(88)
+        val width = dp(220).coerceAtMost(protection.width)
+        val height = dp(94)
         val position = StopControlPlacement.find(protection.width, protection.height, width, height, task.points) ?: return false
         return service.showExecutionControl(view, position.x, position.y, width, height)
     }

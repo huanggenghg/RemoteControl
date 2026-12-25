@@ -74,6 +74,10 @@ object FloatWindowUtils {
             width = widthPixels?.coerceIn(1, outMetrics.widthPixels) ?: WindowManager.LayoutParams.WRAP_CONTENT
             height = WindowManager.LayoutParams.WRAP_CONTENT
             format = PixelFormat.TRANSPARENT
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                blurBehindRadius = (28 * context.resources.displayMetrics.density).toInt()
+            }
         }
         try {
             windowManager.addView(view, layoutParam)

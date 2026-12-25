@@ -8,11 +8,14 @@ MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
 MANIFEST = '''<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.lumostech.autoclick" android:versionName="1.0.1" android:versionCode="2">
+    package="com.lumostech.autoclick" android:versionName="1.0.2" android:versionCode="3">
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
     <application android:allowBackup="false" android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules">
         <activity android:name="com.lumostech.autoclick.LocalInfoActivity" android:exported="false"/>
+        <service android:name=".screenshot.MediaProjectionCaptureService"
+            android:exported="false" android:foregroundServiceType="mediaProjection"/>
         <service android:name="com.lumostech.accessibilitycore.AccessibilityCoreService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/accessibility_config"/>
@@ -20,7 +23,7 @@ MANIFEST = '''<manifest xmlns:android="http://schemas.android.com/apk/res/androi
     </application>
 </manifest>'''
 ACCESSIBILITY = '''<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:canPerformGestures="true" android:canTakeScreenshot="false"/>'''
+    android:canPerformGestures="true" android:canTakeScreenshot="true"/>'''
 EXTRACTION = "<data-extraction-rules>" + "".join(
     "<" + mode + ">" + "".join('<exclude domain="' + domain + '" path="."/>'
                                for domain in sorted(MODULE.BACKUP_DOMAINS)) + "</" + mode + ">"
@@ -34,7 +37,21 @@ class OfflineDistributionGuardTest(unittest.TestCase):
     def test_offline_package_keeps_clicking_and_local_information(self):
         result = self.audit()
         self.assertFalse(result["network_access"])
-        self.assertEqual(result["version_name"], "1.0.1")
+        self.assertTrue(result["screenshot_capability"])
+        self.assertEqual(result["version_name"], "1.0.2")
+        self.assertEqual(result["version_code"], "3")
+
+    def test_beta_requires_explicit_channel_and_its_own_permission(self):
+        beta = MANIFEST.replace('package="com.lumostech.autoclick"', 'package="com.lumostech.autoclick.beta"')
+        beta = beta.replace("</manifest>", '<uses-permission android:name="com.lumostech.autoclick.beta.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/></manifest>')
+        with self.assertRaisesRegex(ValueError, "application ID"):
+            self.audit(beta)
+        result = MODULE.audit_manifest(beta, ACCESSIBILITY, EXTRACTION, beta=True)
+        self.assertEqual(result["application_id"], "com.lumostech.autoclick.beta")
+        with self.assertRaisesRegex(ValueError, "Unexpected permissions"):
+            MODULE.audit_manifest(beta.replace(".beta.DYNAMIC", ".DYNAMIC"), ACCESSIBILITY, EXTRACTION, beta=True)
+        with self.assertRaisesRegex(ValueError, "application ID"):
+            MODULE.audit_manifest(MANIFEST, ACCESSIBILITY, EXTRACTION, beta=True)
 
     def test_transitive_network_or_other_unexpected_permission_is_rejected(self):
         for tag in ("uses-permission", "uses-permission-sdk-23", "uses-permission-sdk-m"):
@@ -48,9 +65,17 @@ class OfflineDistributionGuardTest(unittest.TestCase):
             with self.subTest(flag=flag), self.assertRaises(ValueError):
                 self.audit(MANIFEST.replace("<application ", '<application android:' + flag + '="true" '))
 
-    def test_screenshot_capability_is_rejected(self):
+    def test_missing_screenshot_capability_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "Screenshot capability"):
-            self.audit(accessibility=ACCESSIBILITY.replace('canTakeScreenshot="false"', 'canTakeScreenshot="true"'))
+            self.audit(accessibility=ACCESSIBILITY.replace('canTakeScreenshot="true"', 'canTakeScreenshot="false"'))
+
+    def test_requires_private_projection_service_and_permission(self):
+        for invalid in (MANIFEST.replace('android:exported="false" android:foregroundServiceType', 'android:exported="true" android:foregroundServiceType'),
+                        MANIFEST.replace("mediaProjection", "camera"), MANIFEST.replace("MediaProjectionCaptureService", "Other")):
+            with self.assertRaisesRegex(ValueError, "Private mediaProjection"):
+                self.audit(invalid)
+        with self.assertRaisesRegex(ValueError, "foreground-service permission"):
+            self.audit(MANIFEST.replace("FOREGROUND_SERVICE_MEDIA_PROJECTION", "FOREGROUND_SERVICE"))
 
     def test_legacy_backup_is_rejected(self):
         for field in ("allowBackup", "fullBackupContent"):
@@ -97,6 +122,20 @@ class OfflineDistributionGuardTest(unittest.TestCase):
         root = MODULE.ET.fromstring(xml)
         self.assertEqual(root.get(MODULE.A + "canTakeScreenshot"), "false")
         self.assertEqual(root.get(MODULE.A + "canPerformGestures"), "true")
+
+    def test_binary_manifest_resolves_references_and_exact_projection_type(self):
+        dump = '''E: manifest (line=1)
+  E: application (line=2)
+    A: android:dataExtractionRules(0x0101063e)=@0x7f140001
+    E: service (line=3)
+      A: android:foregroundServiceType(0x01010599)=0x00000020
+'''
+        references = {"@ref/0x7f140001": "@xml/data_extraction_rules"}
+        app = MODULE.ET.fromstring(MODULE.compiled_manifest(dump, references)).find("application")
+        self.assertEqual(app.get(MODULE.A + "dataExtractionRules"), "@xml/data_extraction_rules")
+        self.assertEqual(app.find("service").get(MODULE.A + "foregroundServiceType"), "mediaProjection")
+        other = MODULE.compiled_manifest(dump.replace("0x00000020", "0x00000021"), references)
+        self.assertNotIn("mediaProjection", other)
 
 
 if __name__ == "__main__":

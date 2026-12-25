@@ -1,18 +1,21 @@
 package com.lumostech.remotecontrol.activity
 
+import android.app.Dialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.provider.Settings
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import androidx.activity.ComponentActivity
-import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.lumostech.remotecontrol.R
 import com.lumostech.remotecontrol.input.LocalAdbInputSession
 import com.lumostech.remotecontrol.utils.Logger
@@ -24,13 +27,15 @@ internal fun ComponentActivity.showAdbSetup(
     port: Int?,
     connectionFailed: Boolean,
     onConnect: (Int) -> Unit
-): AlertDialog {
-    val builder = MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_RemoteControl_AdbSetup)
-    val content = LayoutInflater.from(builder.context).inflate(R.layout.dialog_adb_setup, null)
+): Dialog {
+    val dialog = Dialog(this, R.style.Theme_RemoteControl_GlassDialog)
+    val content = LayoutInflater.from(dialog.context).inflate(R.layout.dialog_adb_setup, null)
     val connectPort = content.findViewById<EditText>(R.id.adb_connect_port)
     val pairPort = content.findViewById<EditText>(R.id.adb_pair_port)
     val pairCode = content.findViewById<EditText>(R.id.adb_pair_code)
     val pairButton = content.findViewById<Button>(R.id.adb_pair_button)
+    val cancelButton = content.findViewById<Button>(R.id.adb_cancel_button)
+    val connectButton = content.findViewById<Button>(R.id.adb_confirm_button)
     val status = content.findViewById<TextView>(R.id.adb_setup_status)
     fun showStatus(message: Int) {
         status.setText(message)
@@ -40,25 +45,43 @@ internal fun ComponentActivity.showAdbSetup(
     if (connectionFailed) showStatus(R.string.adb_connect_failed)
 
     var pairing: Job? = null
-    val dialog = builder
-        .setTitle(R.string.adb_setup_title)
-        .setView(content)
-        .setNegativeButton(android.R.string.cancel, null)
-        .setPositiveButton(R.string.adb_connect_and_share, null)
-        .create()
+    dialog.setContentView(content)
+    dialog.setCancelable(true)
     dialog.setOnDismissListener {
         pairing?.cancel()
         pairCode.text.clear()
     }
-    dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+    dialog.window?.apply {
+        setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        )
+        addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        attributes = attributes.apply {
+            gravity = Gravity.CENTER
+            dimAmount = 0.28f
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching {
+                @Suppress("DEPRECATION")
+                addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                setBackgroundBlurRadius((28 * resources.displayMetrics.density).toInt())
+            }
+        }
+    }
     dialog.show()
+    dialog.window?.setLayout(
+        WindowManager.LayoutParams.MATCH_PARENT,
+        WindowManager.LayoutParams.WRAP_CONTENT
+    )
 
-    val connectButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
     connectButton.setOnClickListener {
         val value = connectPort.readPort() ?: return@setOnClickListener
         dialog.dismiss()
         onConnect(value)
     }
+    cancelButton.setOnClickListener { dialog.dismiss() }
     content.findViewById<Button>(R.id.adb_open_settings_button).setOnClickListener {
         try {
             startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))

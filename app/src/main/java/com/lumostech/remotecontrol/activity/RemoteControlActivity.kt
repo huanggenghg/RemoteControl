@@ -27,6 +27,7 @@ class RemoteControlActivity : CommunicationActivity(), View.OnClickListener {
     private var scrollLeftView: View? = null
     private var scrollRightView: View? = null
     private var moreHorBtn: ImageButton? = null
+    private var bottomControls: View? = null
     private var exit: View? = null
     private var back: View? = null
     private var home: View? = null
@@ -69,6 +70,7 @@ class RemoteControlActivity : CommunicationActivity(), View.OnClickListener {
         home = findViewById(R.id.home)
         recents = findViewById(R.id.recents)
         moreVerBtn = findViewById(R.id.more_ver)
+        bottomControls = findViewById(R.id.bottom_controls)
         scrollUpView?.setOnClickListener(this)
         scrollDownView?.setOnClickListener(this)
         scrollLeftView?.setOnClickListener(this)
@@ -204,10 +206,7 @@ class RemoteControlActivity : CommunicationActivity(), View.OnClickListener {
                         }
                     },
                     moreVerBtn!!,
-                    exit!!,
-                    back!!,
-                    home!!,
-                    recents!!
+                    bottomControls!!
                 )
             }
         }

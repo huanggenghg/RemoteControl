@@ -152,4 +152,22 @@
     <color name="rs_accent">#EF4444</color>      <!-- 挂断红 -->
     <color name="rs_ok">#22C55E</color>          <!-- 已连接绿点 -->
     <color name="rs_stroke">#3A475C</color>      <!-- 轮廓线 -->
+
+    <!-- Daylight Liquid Glass palette shared with the AutoClick companion app. -->
+    <color name="glass_accent">#0071E3</color>
+    <color name="glass_accent_bright">#0A84FF</color>
+    <color name="glass_accent_deep">#0059B8</color>
+    <color name="glass_accent_soft">#E8F2FF</color>
+    <color name="glass_ink">#111113</color>
+    <color name="glass_ink_secondary">#5B5B63</color>
+    <color name="glass_ink_tertiary">#8A8A92</color>
+    <color name="glass_paper">#F2F2F7</color>
+    <color name="glass_panel">#FFFFFF</color>
+    <color name="glass_outline">#D1D1D6</color>
+    <color name="glass_success">#18794E</color>
+    <color name="glass_danger">#C92A2F</color>
+    <color name="glass_on_dark">#F5F5F7</color>
+    <color name="glass_dark_secondary">#A1A1AA</color>
+    <color name="glass_page">#F2F2F7</color>
+    <color name="glass_dark_page">#09090B</color>
 </resources>

@@ -1,54 +1,157 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
     <data />
-    <ScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:fillViewport="true" android:clipToPadding="false" android:padding="16dp">
-        <LinearLayout style="@style/AutoclickPanel" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:orientation="vertical">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="horizontal" android:gravity="center_vertical">
-                <TextView android:id="@+id/dialog_title" android:layout_width="0dp" android:layout_weight="1"
-                    android:layout_height="wrap_content" android:text="设置时间"
-                    android:textColor="@color/ac_text" android:textSize="22sp" android:textStyle="bold" />
-                <ImageButton android:id="@+id/delete_task" android:layout_width="48dp" android:layout_height="48dp"
-                    android:visibility="gone" android:src="@drawable/ic_task_delete" android:tint="@color/ac_error"
-                    android:background="?android:attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="删除任务" />
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:overScrollMode="never"
+        android:padding="16dp">
+        <LinearLayout
+            style="@style/AutoclickPanel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/dialog_title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="sans-serif"
+                    android:letterSpacing="-0.02"
+                    android:text="设置时间"
+                    android:textColor="@color/ac_text"
+                    android:textFontWeight="600"
+                    android:textSize="22sp" />
+                <ImageButton
+                    android:id="@+id/delete_task"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_icon_button_glass"
+                    android:contentDescription="删除任务"
+                    android:elevation="3dp"
+                    android:padding="11dp"
+                    android:src="@drawable/ic_task_delete"
+                    android:visibility="gone"
+                    app:tint="@color/ac_error" />
+                <ImageButton
+                    android:id="@+id/close_panel"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_icon_button_glass"
+                    android:contentDescription="关闭悬浮窗"
+                    android:elevation="3dp"
+                    android:padding="11dp"
+                    android:src="@drawable/ic_task_close"
+                    android:visibility="gone"
+                    app:tint="@color/ac_text" />
             </LinearLayout>
-            <TextView android:id="@+id/dialog_message" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:layout_marginTop="8dp"
-                android:visibility="gone" android:textColor="@color/ac_text_secondary" android:textSize="14sp" />
-            <TimePicker android:id="@+id/timePicker" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:layout_gravity="center_horizontal"
-                android:timePickerMode="spinner" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="8dp" android:layout_marginBottom="12dp" android:text="重复日期"
-                android:textStyle="bold" android:textColor="@color/ac_text" android:textSize="14sp" />
-            <com.lumostech.autoclick.ui.widget.WeekdaysPicker android:id="@+id/weekdaysPicker"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                app:highlight_color="@color/ac_primary" app:background_color="@color/ac_soft"
-                app:text_color="@color/ac_on_primary" app:text_unselected_color="@color/ac_primary_pressed"
-                app:sunday_first_day="false" app:weekenddarker="false" />
-            <TextView android:id="@+id/schedule_time_zone" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:layout_marginTop="16dp" android:visibility="gone"
-                android:textColor="@color/ac_text_secondary" android:textSize="12sp" />
-            <TextView android:id="@+id/schedule_zone_warning" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:layout_marginTop="8dp" android:visibility="gone"
+            <TextView
+                android:id="@+id/dialog_message"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textColor="@color/ac_text_secondary"
+                android:textSize="14sp"
+                android:visibility="gone" />
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_glass_well"
+                android:paddingStart="8dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="4dp">
+                <TimePicker
+                    android:id="@+id/timePicker"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:theme="@style/AutoclickTimePickerTheme"
+                    android:timePickerMode="spinner" />
+            </FrameLayout>
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="8dp"
+                android:fontFamily="sans-serif"
+                android:letterSpacing="0.03"
+                android:text="重复日期"
+                android:textColor="@color/ac_text_secondary"
+                android:textFontWeight="600"
+                android:textSize="13sp" />
+            <com.lumostech.autoclick.ui.widget.WeekdaysPicker
+                android:id="@+id/weekdaysPicker"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:background_color="@color/ac_weekday_bg"
+                app:highlight_color="@color/ac_primary"
+                app:sunday_first_day="false"
+                app:text_color="@color/ac_on_primary"
+                app:text_unselected_color="@color/ac_text"
+                app:weekenddarker="false" />
+            <TextView
+                android:id="@+id/schedule_time_zone"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:textColor="@color/ac_text_secondary"
+                android:textSize="12sp"
+                android:visibility="gone" />
+            <TextView
+                android:id="@+id/schedule_zone_warning"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
                 android:text="@string/schedule_zone_changed"
-                android:textColor="@color/ac_error" android:textSize="12sp" />
-            <TextView android:id="@+id/schedule_error" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:layout_marginTop="16dp" android:visibility="gone"
-                android:accessibilityLiveRegion="polite" android:textColor="@color/ac_error" android:textSize="14sp" />
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="horizontal" android:layout_marginTop="20dp" android:baselineAligned="false">
-                <androidx.appcompat.widget.AppCompatButton android:id="@+id/cancel" style="@style/AutoclickButton"
-                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp" android:text="取消" android:textColor="@color/ac_primary_pressed"
-                    android:background="@drawable/selector_dialog_cancel" />
-                <androidx.appcompat.widget.AppCompatButton android:id="@+id/confirm" style="@style/AutoclickButton"
-                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp" android:text="确定" android:textColor="@color/ac_button_text"
-                    android:background="@drawable/selector_dialog_confirm" />
+                android:textColor="@color/ac_error"
+                android:textSize="12sp"
+                android:visibility="gone" />
+            <TextView
+                android:id="@+id/schedule_error"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:accessibilityLiveRegion="polite"
+                android:textColor="@color/ac_error"
+                android:textSize="14sp"
+                android:visibility="gone" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/cancel"
+                    style="@style/AutoclickButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/selector_dialog_cancel"
+                    android:text="取消"
+                    android:textColor="@color/ac_cancel_text" />
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/confirm"
+                    style="@style/AutoclickButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/selector_dialog_confirm"
+                    android:text="确定"
+                    android:textColor="@color/ac_button_text" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

@@ -19,6 +19,7 @@ import com.lumostech.accessibilitycore.AccessibilityCoreService
 import com.lumostech.accessibilitycore.ClickCounterPoint
 import com.lumostech.accessibilitycore.ClickRecordingProtection
 import com.lumostech.accessibilitycore.ClickSequenceStore
+import com.lumostech.accessibilitycore.ClickScreenshotRef
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -145,6 +146,34 @@ class ClickTaskStatusUiTest {
             assertEquals(task, store.load())
             assertEquals(task.points, drafts.load())
             compose.onNodeWithContentDescription("收起说明").performScrollTo().performClick()
+        }
+    }
+
+    @Test fun deletingRecordedTaskResetsLiveCounterAndHomeAfterRecreation() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitForIcon("停用任务")
+            val service = checkNotNull(AccessibilityCoreService.accessibilityCoreService)
+            scenario.onActivity {
+                service.startRecording()
+                service.enableProtectedRecording()
+                val env = checkNotNull(service.currentClickEnvironment())
+                val refs = listOf(ClickScreenshotRef("delete_ui.png", env.width, env.height))
+                assertTrue(service.commitCapturedClick(env.width / 2f, env.height / 2f,
+                    android.os.SystemClock.elapsedRealtime(), refs))
+                val draft = service.getRecordedSnapshot()
+                assertTrue(store.save(task.copy(points = draft.points, protection = draft.protection, screenshotRefs = refs)))
+            }
+            waitForIcon("继续录制")
+            compose.onNodeWithContentDescription("修改时间").performScrollTo().performClick()
+            ScheduleEditorUi.deleteTask()
+            compose.onNodeWithText("删除").performClick()
+            compose.waitUntil(5_000) { store.load() == null }
+            waitForIcon("开始录制")
+            scenario.onActivity { assertTrue(service.getRecordedSnapshot().points.isEmpty()) }
+            scenario.recreate()
+            waitForIcon("开始录制")
+            compose.onNodeWithContentDescription("继续录制").assertDoesNotExist()
+            compose.onNodeWithText("草稿", substring = true).assertDoesNotExist()
         }
     }
 

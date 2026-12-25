@@ -22,7 +22,6 @@ ALLOWED_PERMISSIONS = {
     "android.permission.SCHEDULE_EXACT_ALARM", "android.permission.RECEIVE_BOOT_COMPLETED",
     "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.WAKE_LOCK",
     "android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
-    PACKAGE + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
 }
 BACKUP_DOMAINS = {"root", "file", "database", "sharedpref", "external", "device_root",
                   "device_file", "device_database", "device_sharedpref"}
@@ -33,15 +32,17 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def audit_manifest(manifest_xml, accessibility_xml, extraction_xml):
+def audit_manifest(manifest_xml, accessibility_xml, extraction_xml, *, beta=False):
     manifest = ET.fromstring(manifest_xml)
-    require(manifest.get("package") == PACKAGE, "Unexpected application ID")
+    application_id = PACKAGE + (".beta" if beta else "")
+    require(manifest.get("package") == application_id, "Unexpected application ID")
     app = manifest.find("application")
     require(app is not None, "Missing application")
     permissions = sorted(node.get(A + "name", "") for node in manifest
                          if node.tag in ("uses-permission", "uses-permission-sdk-23", "uses-permission-sdk-m"))
-    require(set(permissions) <= ALLOWED_PERMISSIONS,
-            "Unexpected permissions: " + ", ".join(sorted(set(permissions) - ALLOWED_PERMISSIONS)))
+    allowed = ALLOWED_PERMISSIONS | {application_id + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
+    require(set(permissions) <= allowed,
+            "Unexpected permissions: " + ", ".join(sorted(set(permissions) - allowed)))
     require(app.get(A + "debuggable", "false") == "false", "Debuggable APK cannot be distributed")
     require(app.get(A + "testOnly", "false") == "false", "Test-only APK cannot be distributed")
     require(app.get(A + "allowBackup") == "false", "System backup must be disabled")
@@ -75,14 +76,14 @@ def audit_manifest(manifest_xml, accessibility_xml, extraction_xml):
         require(not section.findall("include"), "Backup policy must not include application data")
         excluded = {node.get("domain") for node in section.findall("exclude") if node.get("path") == "."}
         require(BACKUP_DOMAINS <= excluded, "Incomplete " + mode + " exclusions")
-    return {"application_id": PACKAGE, "version_name": manifest.get(A + "versionName"),
+    return {"application_id": application_id, "version_name": manifest.get(A + "versionName"),
             "version_code": manifest.get(A + "versionCode"), "permissions": permissions,
             "network_access": False, "screenshot_capability": True,
             "system_backup": False, "system_device_transfer": False}
 
 
 def command(args):
-    return subprocess.check_output([str(arg) for arg in args], text=True, stderr=subprocess.PIPE).strip()
+    return subprocess.check_output([str(arg) for arg in args], encoding="utf-8", stderr=subprocess.PIPE).strip()
 
 
 def audit_native_libraries(names):
@@ -140,22 +141,39 @@ def tree_xml(dump):
     return ET.tostring(root, encoding="unicode")
 
 
-def inspect_apk(apk, analyzer, aapt):
-    references, files = resource_map(command([aapt, "dump", "resources", apk]))
+def compiled_manifest(dump, references):
+    manifest = ET.fromstring(tree_xml(dump))
+    for node in manifest.iter():
+        for name, value in node.attrib.items():
+            if re.fullmatch(r"@0x[0-9a-fA-F]+", value):
+                node.set(name, references.get("@ref/" + value[1:].lower(), value))
+            elif name == A + "foregroundServiceType" and value == "0x00000020":
+                node.set(name, "mediaProjection")
+    return ET.tostring(manifest, encoding="unicode")
+
+
+def inspect_apk(apk, aapt, *, beta=False):
+    resources = command([aapt, "dump", "resources", apk])
+    references, files = resource_map(resources)
     for name in ("xml/accessibility_config", "xml/data_extraction_rules", "raw/privacy_policy", "raw/user_guide"):
         require(name in files, "Missing bundled resource: " + name)
-    manifest = command([analyzer, "manifest", "print", apk])
-    for value, name in references.items():
-        manifest = manifest.replace(value, name)
+    manifest = compiled_manifest(command([aapt, "dump", "xmltree", "--file", "AndroidManifest.xml", apk]), references)
     report = audit_manifest(manifest,
         tree_xml(command([aapt, "dump", "xmltree", "--file", files["xml/accessibility_config"], apk])),
-        tree_xml(command([aapt, "dump", "xmltree", "--file", files["xml/data_extraction_rules"], apk])))
+        tree_xml(command([aapt, "dump", "xmltree", "--file", files["xml/data_extraction_rules"], apk])),
+        beta=beta)
+    for key, field in (("publisher", "autoclick_publisher"), ("support_email", "autoclick_support_email")):
+        match = re.search(r"resource 0x[\da-fA-F]+ (?:\S+:)?string/" + field + r'\s+\(\) "([^"\r\n]+)"', resources)
+        require(match and match[1].strip() and "待确认" not in match[1], "Publisher name and feedback email must be confirmed before distribution")
+        report[key] = match[1]
+    require("@" in report["support_email"], "A public feedback email is required")
     return report, files
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apk", required=True, type=Path)
+    parser.add_argument("--beta", action="store_true", help="Require the separate beta package and pinned beta certificate")
     parser.add_argument("--output", required=True, type=Path, help="New directory; existing output is never overwritten")
     args = parser.parse_args()
     apk = args.apk.resolve()
@@ -163,33 +181,26 @@ def main():
     require(apk.is_file(), "APK does not exist")
     require(not output.exists(), "Output already exists; use a new directory")
     sdk = Path(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or "")
-    analyzer = sdk / "cmdline-tools/latest/bin/apkanalyzer"
     tools = sorted((sdk / "build-tools").glob("*"), key=lambda p: tuple(int(n) for n in re.findall(r"\d+", p.name)))
-    require(analyzer.is_file() and tools, "Set ANDROID_HOME to an SDK with command-line tools and build-tools")
-    signer = tools[-1] / "apksigner"
-    aapt = tools[-1] / "aapt2"
+    require(tools, "Set ANDROID_HOME to an SDK with build-tools")
+    signer = tools[-1] / ("apksigner.bat" if os.name == "nt" else "apksigner")
+    aapt = tools[-1] / ("aapt2.exe" if os.name == "nt" else "aapt2")
     signing = command([signer, "verify", "--verbose", "--print-certs", apk])
     require("Android Debug" not in signing, "A debug signing certificate cannot be distributed")
     digest = re.search(r"Signer #1 certificate SHA-256 digest: ([0-9a-fA-F]+)", signing)
     require(digest is not None, "No verified signing certificate")
     require("Signer #2 certificate" not in signing, "Unexpected multiple signing certificates")
-    pin = ROOT / "autoclick/release-certificate.sha256"
-    require(pin.is_file(), "Pin the intended public certificate in autoclick/release-certificate.sha256 first")
-    require(digest.group(1).lower() == pin.read_text().strip().lower(), "Signing certificate does not match the pinned release key")
-    certificate = ROOT / "autoclick/release-certificate.pem"
+    channel = "beta" if args.beta else "release"
+    pin = ROOT / f"autoclick/{channel}-certificate.sha256"
+    require(pin.is_file(), "Missing pinned " + channel + " certificate fingerprint")
+    require(digest.group(1).lower() == pin.read_text().strip().lower(), "Signing certificate does not match the pinned " + channel + " key")
+    certificate = pin.with_suffix(".pem")
     require(certificate.is_file(), "Public release certificate is missing")
     require(hashlib.sha256(ssl.PEM_cert_to_DER_cert(certificate.read_text())).hexdigest() == digest.group(1).lower(),
             "Public certificate does not match the verified APK")
-    report, files = inspect_apk(apk, analyzer, aapt)
-    command([tools[-1] / "zipalign", "-c", "-P", "16", "4", apk])
+    report, files = inspect_apk(apk, aapt, beta=args.beta)
+    command([tools[-1] / ("zipalign.exe" if os.name == "nt" else "zipalign"), "-c", "-P", "16", "4", apk])
     report["zip_alignment_16k"] = True
-    metadata = {}
-    for field in ("autoclick_publisher", "autoclick_support_email"):
-        value = command([analyzer, "resources", "value", "--config", "default", "--type", "string",
-                         "--name", field, apk]).strip('"')
-        require(value and "待确认" not in value, "Publisher name and feedback email must be confirmed before distribution")
-        metadata[field] = value
-    require("@" in metadata["autoclick_support_email"], "A public feedback email is required")
     with zipfile.ZipFile(apk) as archive:
         libraries = audit_native_libraries(archive.namelist())
         policy = archive.read(files["raw/privacy_policy"]).decode("utf-8")
@@ -198,7 +209,7 @@ def main():
                    "apk_sha256": hashlib.sha256(apk.read_bytes()).hexdigest(),
                    "certificate_sha256": digest.group(1).lower(),
                    "native_libraries": libraries,
-                   "publisher": metadata["autoclick_publisher"], "support_email": metadata["autoclick_support_email"],
+                   "channel": channel,
                    "source_commit": command(["git", "-C", ROOT, "rev-parse", "HEAD"]),
                    "source_has_uncommitted_changes": bool(command(["git", "-C", ROOT, "status", "--porcelain"])),
                    "physical_device_acceptance": "Not performed by this packaging check"})
@@ -211,7 +222,7 @@ def main():
     shutil.copyfile(ROOT / "docs/autoclick/first-users.md", output / "试用与反馈.md")
     (output / "release-audit.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (output / "signing-verification.txt").write_text(signing + "\n", encoding="utf-8")
-    shutil.copyfile(certificate, output / "release-certificate.pem")
+    shutil.copyfile(certificate, output / certificate.name)
     files = sorted(path for path in output.iterdir() if path.is_file())
     (output / "SHA256SUMS").write_text("".join(hashlib.sha256(path.read_bytes()).hexdigest() + "  " + path.name + "\n"
                                                 for path in files), encoding="utf-8")

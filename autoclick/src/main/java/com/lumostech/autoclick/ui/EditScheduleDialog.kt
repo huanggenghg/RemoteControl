@@ -2,10 +2,9 @@ package com.lumostech.autoclick.ui
 
 import android.view.LayoutInflater
 import androidx.core.view.isVisible
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,7 +16,15 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.databinding.DataBindingUtil
 import com.lumostech.autoclick.ClickTask
+import com.lumostech.autoclick.R
 import com.lumostech.autoclick.databinding.LayoutConfirmBinding
+import com.lumostech.autoclick.ui.theme.GlassActionButton
+import com.lumostech.autoclick.ui.theme.GlassButtonStyle
+import com.lumostech.autoclick.ui.theme.GlassDialog
+import com.lumostech.autoclick.ui.theme.GlassDialogHeader
+import com.lumostech.autoclick.ui.theme.GlassDialogWindowEffects
+import com.lumostech.autoclick.ui.theme.GlassPalette
+import com.lumostech.autoclick.ui.theme.GlassTextButton
 
 @Composable
 fun EditScheduleDialog(task: ClickTask, saving: Boolean, saveError: String?,
@@ -32,6 +39,7 @@ fun EditScheduleDialog(task: ClickTask, saving: Boolean, saveError: String?,
     Dialog(onDismissRequest = { if (!saving) onDismiss() }, properties = DialogProperties(
         dismissOnBackPress = !saving, dismissOnClickOutside = !saving, usePlatformDefaultWidth = false
     )) {
+        GlassDialogWindowEffects()
         AndroidView(modifier = Modifier.width(panelWidth), factory = { viewContext ->
             LayoutConfirmBinding.inflate(LayoutInflater.from(viewContext)).apply {
                 dialogTitle.text = "修改时间"
@@ -65,16 +73,27 @@ fun EditScheduleDialog(task: ClickTask, saving: Boolean, saveError: String?,
         })
     }
     if (confirmDelete && !saving) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("删除定时任务？") },
-            text = { Text("任务和录制截图将一起删除。") },
-            confirmButton = {
-                TextButton(onClick = { confirmDelete = false; onDelete() }) {
-                    Text("删除", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("取消") } }
-        )
+        ) {
+            GlassDialogHeader(R.drawable.ic_task_delete, "删除定时任务？", tint = GlassPalette.Danger)
+            Text(
+                text = "将删除任务、对应的录制步骤和截图。其他录制草稿将保留。",
+                style = MaterialTheme.typography.bodyLarge,
+                color = GlassPalette.InkSecondary
+            )
+            GlassActionButton(
+                text = "删除",
+                icon = R.drawable.ic_task_delete,
+                onClick = { confirmDelete = false; onDelete() },
+                style = GlassButtonStyle.Danger,
+                modifier = Modifier.fillMaxWidth()
+            )
+            GlassTextButton(
+                text = "取消",
+                onClick = { confirmDelete = false },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 }

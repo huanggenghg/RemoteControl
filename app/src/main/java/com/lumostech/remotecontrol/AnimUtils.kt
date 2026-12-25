@@ -52,7 +52,7 @@ object AnimUtils {
 
         val px = TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_DIP,
-            76f,
+            if (isHor) 68f else 72f,
             context.resources.displayMetrics
         )
         val translation = if (isShow) 0 - px else 0F
@@ -66,7 +66,7 @@ object AnimUtils {
     }
 
     private fun buildAnim(view: View, animationEndFunc: () -> Unit) =
-        view.animate().setDuration(500).setInterpolator(
+        view.animate().setDuration(360).setInterpolator(
             DecelerateInterpolator()
         ).setListener(object : AnimatorListenerAdapter() {
             override fun onAnimationEnd(animation: Animator) {

@@ -56,11 +56,11 @@ public class WeekdaysPicker extends LinearLayout {
     public static final int ODD = 1;
     public static final int EVEN = 2;
     private final Context mContext;
-    private final float dayViewPadding = 5;
+    private final float dayViewPadding = 2;
     private final float layoutWeight = 1.0f;
-    private final int height = 36;
-    private final int width = 36;
-    private final float fontSize = 14f;
+    private final int height = 40;
+    private final int width = 40;
+    private final float fontSize = 16f;
     private int selectedDayBackgroundColor;
     private int unSelectedDayBackgroundColor;
     private int selectedTextColor;
@@ -277,10 +277,9 @@ public class WeekdaysPicker extends LinearLayout {
     private String getDayLetter(int dayOfWeek) {
         String weekday = new DateFormatSymbols().getShortWeekdays()[dayOfWeek];
         if (fullSize) return weekday;
-        if (Locale.getDefault().getLanguage().equals("zh")) {
-            return new String[]{"", "日", "一", "二", "三", "四", "五", "六"}[dayOfWeek];
-        }
-        return weekday.substring(0, 1);
+        // The schedule UI is written in Chinese, so keep the weekday glyphs consistent even when
+        // the device locale is English.
+        return new String[]{"", "日", "一", "二", "三", "四", "五", "六"}[dayOfWeek];
     }
 
     private String getDayString(int dayOfWeek, Locale locale) {

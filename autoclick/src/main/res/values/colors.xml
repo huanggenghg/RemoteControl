@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ac_primary">#126B60</color>
-    <color name="ac_primary_pressed">#0D5148</color>
+    <color name="ac_primary">#0071E3</color>
+    <color name="ac_primary_pressed">#0062CB</color>
     <color name="ac_on_primary">#FFFFFF</color>
-    <color name="ac_background">#F3F6F5</color>
+    <color name="ac_background">#F2F2F7</color>
     <color name="ac_surface">#FFFFFF</color>
-    <color name="ac_soft">#E4F2EE</color>
-    <color name="ac_text">#1C302C</color>
-    <color name="ac_text_secondary">#586C65</color>
-    <color name="ac_border">#D6E1DC</color>
-    <color name="ac_disabled">#E0E7E3</color>
-    <color name="ac_error">#A33D36</color>
+    <color name="ac_soft">#E8F2FF</color>
+    <color name="ac_text">#111113</color>
+    <color name="ac_text_secondary">#5B5B63</color>
+    <color name="ac_border">#D1D1D6</color>
+    <color name="ac_disabled">#D9DCE1</color>
+    <color name="ac_error">#C92A2F</color>
+    <color name="ac_success">#18794E</color>
+    <color name="ac_weekday_bg">#E9E9ED</color>
+    <color name="ac_scrim">#000000</color>
 </resources>

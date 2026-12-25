@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.util.AttributeSet
 import android.util.TypedValue
@@ -21,16 +22,16 @@ class RecordingIconView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 ) : ClickCounterIconView(context, attrs, defStyleAttr) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val primary = ContextCompat.getColor(context, R.color.ac_primary)
-    private val foreground = ContextCompat.getColor(context, R.color.ac_on_primary)
+    private val accent = ContextCompat.getColor(context, R.color.ac_primary)
+    private val accentDeep = ContextCompat.getColor(context, R.color.ac_primary_pressed)
 
     init {
-        contentDescription = "录制按钮：轻点记录位置，长按设置定时任务"
+        contentDescription = "录制按钮：轻点记录位置，长按设置定时任务或关闭悬浮窗"
         alpha = FLOATING_BUTTON_ALPHA
     }
 
     override fun firstAppearanceHint(): CharSequence =
-        "轻点：记录点击位置\n拖动：移动悬浮按钮\n长按：设置定时任务"
+        "轻点：记录点击位置\n拖动：移动悬浮按钮\n长按：设置定时任务或关闭悬浮窗"
 
     override fun firstLongPressHint(): CharSequence =
         "进入定时任务设置\n选择执行时间和重复日期，保存后即可自动执行"
@@ -69,27 +70,51 @@ class RecordingIconView @JvmOverloads constructor(
         val size = min(w, h).toFloat()
         val cx = w / 2f
         val cy = h / 2f
+        val radius = size * .455f
+
+        // A pale, luminous glass bubble with a crisp rim and a small wet highlight.
         paint.style = Paint.Style.FILL
-        paint.color = primary
-        canvas.drawCircle(cx, cy, size * .46f, paint)
+        paint.color = Color.argb(246, 255, 255, 255)
+        canvas.drawCircle(cx, cy, radius, paint)
+
         paint.style = Paint.Style.STROKE
-        paint.color = foreground
-        paint.strokeWidth = size * .024f
-        canvas.drawCircle(cx, cy, size * .43f, paint)
-        paint.strokeWidth = size * .035f
+        paint.color = Color.argb(235, 255, 255, 255)
+        paint.strokeWidth = size * .026f
+        canvas.drawCircle(cx, cy, radius - paint.strokeWidth / 2, paint)
+
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb(125, 255, 255, 255)
+        canvas.save()
+        canvas.rotate(-28f, cx, cy)
+        canvas.drawOval(
+            cx - radius * .35f, cy - radius * .72f,
+            cx + radius * .30f, cy - radius * .46f,
+            paint
+        )
+        canvas.restore()
+
+        // The tap mark stays monochrome-accent so the floating button reads at a glance.
+        paint.style = Paint.Style.STROKE
+        paint.color = accent
+        paint.strokeWidth = size * .028f
         paint.strokeCap = Paint.Cap.ROUND
-        val inner = size * .32f
-        val outer = size * .38f
+        canvas.drawCircle(cx, cy, radius * .61f, paint)
+        paint.strokeWidth = size * .035f
+        val inner = radius * .70f
+        val outer = radius * .83f
         canvas.drawLine(cx, cy - outer, cx, cy - inner, paint)
         canvas.drawLine(cx, cy + inner, cx, cy + outer, paint)
         canvas.drawLine(cx - outer, cy, cx - inner, cy, paint)
         canvas.drawLine(cx + inner, cy, cx + outer, cy, paint)
+
         paint.style = Paint.Style.FILL
+        paint.color = accentDeep
         paint.textAlign = Paint.Align.CENTER
         paint.isFakeBoldText = true
         paint.textSize = min(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 17f, resources.displayMetrics), size * .34f)
         val baseline = cy - (paint.ascent() + paint.descent()) / 2
         canvas.drawText(count.toString(), cx, baseline, paint)
+        paint.isFakeBoldText = false
     }
 
     private companion object {

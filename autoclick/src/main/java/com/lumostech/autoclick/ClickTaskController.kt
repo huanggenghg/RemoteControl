@@ -3,6 +3,10 @@ package com.lumostech.autoclick
 import android.content.Context
 import androidx.work.WorkManager
 import com.lumostech.accessibilitybase.utils.Logger
+import com.lumostech.accessibilitycore.AccessibilityCoreService
+import com.lumostech.accessibilitycore.ClickSequenceStore
+import com.lumostech.accessibilitycore.ViewModelMain
+import com.lumostech.accessibilitycore.RecordedClickSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
@@ -21,13 +25,15 @@ class ClickTaskController internal constructor(
     private val cancelLegacy: () -> Unit,
     private val clock: ClickClock = SystemClickClock,
     private val canEdit: suspend () -> Boolean = { true },
-    private val screenshotRepository: ClickScreenshotRepository? = null
+    private val screenshotRepository: ClickScreenshotRepository? = null,
+    private val recordings: ClickSequenceStore? = null
 ) {
     constructor(context: Context) : this(ClickTaskStore(context), AndroidClickAlarmPlatform(context), {
         WorkManager.getInstance(context.applicationContext).cancelUniqueWork(ClickPeriodicWorker.TAG).result.get()
     }, canEdit = { withContext(Dispatchers.Main.immediate) {
         ClickServiceConnection.readiness(context.applicationContext) == ClickServiceReadiness.CONNECTED
-    } }, screenshotRepository = ClickScreenshotRepository(context.applicationContext))
+    } }, screenshotRepository = ClickScreenshotRepository(context.applicationContext),
+        recordings = ClickSequenceStore(context.applicationContext))
 
     suspend fun updateSchedule(expectedTaskId: String, hour: Int, minute: Int,
                                days: Set<Int>): ClickScheduleEditResult = withContext(Dispatchers.IO) {
@@ -208,14 +214,46 @@ class ClickTaskController internal constructor(
         }
     }
 
-    suspend fun delete() = withContext(Dispatchers.IO) {
+    suspend fun delete(expectedTaskId: String? = null) = withContext(Dispatchers.IO) {
         mutationLock.withLock {
             val previousTask = store.load()
+            check(expectedTaskId == null || previousTask?.id == expectedTaskId) { "任务已变化，请重新确认删除" }
+            val draft = recordings?.loadSnapshot()
+            val sameRecording = previousTask != null && draft != null &&
+                draft.points == previousTask.points && draft.protection == previousTask.protection &&
+                draft.screenshotRefs == previousTask.screenshotRefs &&
+                (draft.sessionId == null || store.wasRecovered(requireNotNull(draft.sessionId), previousTask.scheduleId))
             try { stopCurrent("task deletion") } finally {
-                try { cancelLegacy() } finally { check(store.clear()) { "Unable to delete task" } }
+                try { cancelLegacy() } finally {
+                    check(store.clear()) { "无法删除任务" }
+                    if (previousTask != null) withContext(NonCancellable) {
+                        clearTaskRecording(previousTask, draft.takeIf { sameRecording })
+                    }
+                }
             }
-            previousTask?.screenshotRefs?.let { screenshotRepository?.delete(it) }
         }
+    }
+
+    private suspend fun clearTaskRecording(task: ClickTask, draft: RecordedClickSnapshot?) {
+        // Recording commits run on Main. Recheck after cancelling the alarm so a
+        // newer recording cannot be cleared with the old task.
+        val retained = withContext(Dispatchers.Main.immediate) {
+            val service = AccessibilityCoreService.accessibilityCoreService
+            val current = recordings?.loadSnapshot()
+            val live = service?.getRecordedSnapshot()
+            if (draft != null && current == draft && (live == null || live == draft)) {
+                if (service != null) service.startRecording()
+                else {
+                    recordings?.save(emptyList())
+                    ViewModelMain.recordedPointCount.value = 0
+                }
+                emptySet()
+            } else {
+                // A continued draft can share its first images with the saved task.
+                (current?.screenshotRefs.orEmpty() + live?.screenshotRefs.orEmpty()).toSet()
+            }
+        }
+        screenshotRepository?.delete(task.screenshotRefs.filterNot { it in retained })
     }
 
     suspend fun emergencyStop() = withContext(Dispatchers.IO) {

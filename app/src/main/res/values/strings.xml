@@ -9,13 +9,15 @@
     <string name="remote_controlling">连接中…</string>
     <string name="remote_control_code_life">控制码有效期为10分钟</string>
     <string name="remote_control_desc">安全连接 · 端到端加密</string>
+    <string name="remote_control_input_subtitle">连接对方设备，开始协助</string>
+    <string name="remote_control_privacy_note">连接由您掌控，可随时结束协助</string>
     <string name="remote_control_assisted">开始被协助</string>
     <string name="remote_control_assisted_waiting">等待远程协助</string>
     <string name="remote_control_assisted_waiting_text">正在等待连接</string>
     <string name="remote_control_assisted_ready_text">您的设备已准备好接受远程协助</string>
-    <string name="remote_control_assisted_alert1"> 对方可以查看您的屏幕</string>
-    <string name="remote_control_assisted_alert2"> 对方可以远程控制您的设备</string>
-    <string name="remote_control_assisted_alert3"> 您可以随时终止控制</string>
+    <string name="remote_control_assisted_alert1">对方可以查看您的屏幕</string>
+    <string name="remote_control_assisted_alert2">对方可以远程控制您的设备</string>
+    <string name="remote_control_assisted_alert3">您可以随时终止控制</string>
     <string name="remote_control_assisted_terminal">结束远程协助</string>
     <string name="remote_control_assist">协助远程设备</string>
     <string name="remote_control_assist_code_input">输入远程控制码</string>
@@ -40,4 +42,8 @@
     <string name="adb_connect_failed">连接失败。请确认无线调试已开启、本应用已配对，并核对首页上的连接端口。</string>
     <string name="adb_settings_unavailable">请在系统设置中手动打开开发者选项。</string>
     <string name="adb_session_failed">无线调试已断开或无法执行操作，远程协助已结束。请检查被控设备的调试权限后重试。</string>
+    <string name="adb_setup_subtitle">通过本机无线调试完成连接与投屏</string>
+    <string name="adb_setup_pairing_title">首次使用需先配对</string>
+    <string name="adb_setup_connect_label">已有配对？连接并投屏</string>
+    <string name="adb_setup_pair_label">配对信息</string>
 </resources>

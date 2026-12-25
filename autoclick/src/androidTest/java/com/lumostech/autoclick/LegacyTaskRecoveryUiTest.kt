@@ -152,12 +152,13 @@ class LegacyTaskRecoveryUiTest {
         assertEquals(before, ClickSequenceStore(context).loadSnapshot())
     }
 
-    @Test fun longPressOpensCompactTimePanelAndCancelReturnsToRecording() {
+    @Test fun longPressOpensCompactTimePanelAndCancelHidesOverlayKeepingDraft() {
         store.clear()
         instrumentation.runOnMainSync { AccessibilityCoreService.accessibilityCoreService!!.startRecording() }
         compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("开始录制").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("开始录制").performScrollTo().performClick()
         recordOne()
+        val draft = ClickSequenceStore(context).loadSnapshot()
         tap(overlay(), long = true)
         compose.waitUntil(10_000) { ViewModelMain.isShowCustomFloatWindow.value == true && panel().isShown }
         instrumentation.runOnMainSync {
@@ -165,14 +166,53 @@ class LegacyTaskRecoveryUiTest {
             assertEquals("设置时间", root.findViewById<android.widget.TextView>(R.id.dialog_title).text.toString())
             assertEquals("取消", root.findViewById<android.widget.TextView>(R.id.cancel).text.toString())
             assertEquals("确定", root.findViewById<android.widget.TextView>(R.id.confirm).text.toString())
+            assertTrue(root.findViewById<View>(R.id.close_panel).isShown)
+            assertEquals("关闭悬浮窗", root.findViewById<View>(R.id.close_panel).contentDescription)
             assertFalse(root.findViewById<View>(R.id.delete_task).isShown)
             assertFalse(root.findViewById<View>(R.id.dialog_message).isShown)
             assertFalse(root.findViewById<View>(R.id.schedule_time_zone).isShown)
         }
         capture("record-time")
         tap(panel().findViewById(R.id.cancel))
-        compose.waitUntil(5_000) { ViewModelMain.isShowCustomFloatWindow.value == false && ViewModelMain.isShowFloatWindow.value == true }
+        compose.waitUntil(5_000) { ViewModelMain.isShowCustomFloatWindow.value != true && ViewModelMain.isShowFloatWindow.value != true }
         assertNull(store.load())
+        assertEquals(draft, ClickSequenceStore(context).loadSnapshot())
+        assertEquals(1, AccessibilityCoreService.accessibilityCoreService!!.getRecordedClickPoints().size)
+
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("继续录制").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("继续录制").performScrollTo().performClick()
+        compose.waitUntil(5_000) { ViewModelMain.isShowFloatWindow.value == true && overlay().isAttachedToWindow }
+        assertEquals(draft, ClickSequenceStore(context).loadSnapshot())
+    }
+
+    @Test fun closingTimePanelWithCloseControlHidesOverlayKeepingDraft() {
+        store.clear()
+        instrumentation.runOnMainSync { AccessibilityCoreService.accessibilityCoreService!!.startRecording() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("开始录制").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("开始录制").performScrollTo().performClick()
+        recordOne()
+        val draft = ClickSequenceStore(context).loadSnapshot()
+        tap(overlay(), long = true)
+        compose.waitUntil(10_000) { ViewModelMain.isShowCustomFloatWindow.value == true && panel().isShown }
+        tap(panel().findViewById(R.id.close_panel))
+        compose.waitUntil(5_000) { ViewModelMain.isShowCustomFloatWindow.value != true && ViewModelMain.isShowFloatWindow.value != true }
+        assertNull(store.load())
+        assertEquals(draft, ClickSequenceStore(context).loadSnapshot())
+        assertEquals(1, AccessibilityCoreService.accessibilityCoreService!!.getRecordedClickPoints().size)
+    }
+
+    @Test fun longPressWithoutRecordedClicksOpensTimePanelSoTheOverlayCanBeClosed() {
+        store.clear()
+        instrumentation.runOnMainSync { AccessibilityCoreService.accessibilityCoreService!!.startRecording() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("开始录制").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("开始录制").performScrollTo().performClick()
+        compose.waitUntil(5_000) { ViewModelMain.isShowFloatWindow.value == true && overlay().isAttachedToWindow }
+        tap(overlay(), long = true)
+        compose.waitUntil(10_000) { ViewModelMain.isShowCustomFloatWindow.value == true && panel().isShown }
+        instrumentation.runOnMainSync { assertTrue(panel().findViewById<View>(R.id.close_panel).isShown) }
+        tap(panel().findViewById(R.id.close_panel))
+        compose.waitUntil(5_000) { ViewModelMain.isShowCustomFloatWindow.value != true && ViewModelMain.isShowFloatWindow.value != true }
+        assertTrue(AccessibilityCoreService.accessibilityCoreService!!.getRecordedClickPoints().isEmpty())
     }
 
     @Test fun rotatingPanelPreservesTimeDraftAndLargeFontCanReachSave() {

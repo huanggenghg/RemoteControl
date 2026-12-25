@@ -1,55 +1,78 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_centerInParent="true"
-    android:background="@android:color/white"
-    android:orientation="vertical"
-    android:padding="20dp">
+    android:paddingStart="20dp"
+    android:paddingTop="20dp"
+    android:paddingEnd="20dp"
+    android:paddingBottom="20dp">
 
-    <TextView
-        android:id="@+id/dialog_title"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="10dp"
-        android:gravity="center_horizontal"
-        android:text="辅助功能"
-        android:textColor="#0f172a"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        android:visibility="visible" />
-    <!-- #e2e8f0 -->
-    <TextView
-        android:id="@+id/dialog_message"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:gravity="center_horizontal"
-        android:text="使用远程控制需要开启（无障碍）辅助功能，是否现在去开启"
-        android:textColor="#6b7280"
-        android:textSize="14sp" />
+        android:background="@drawable/dialog_glass_panel"
+        android:elevation="16dp"
+        android:orientation="vertical"
+        android:padding="24dp">
 
-    <androidx.appcompat.widget.AppCompatButton
-        android:id="@+id/confirm"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginTop="32dp"
-        android:background="@drawable/selector_dialog_confirm"
-        android:text="去开启"
-        android:stateListAnimator="@null"
-        android:textColor="#f8fafc"
-        android:textSize="14sp" />
+        <TextView
+            android:id="@+id/dialog_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif"
+            android:gravity="center"
+            android:text="辅助功能"
+            android:textColor="#111113"
+            android:textFontWeight="600"
+            android:textSize="22sp" />
 
-    <androidx.appcompat.widget.AppCompatButton
-        android:id="@+id/cancel"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginTop="16dp"
-        android:background="@drawable/selector_dialog_cancel"
-        android:text="取消"
-        android:stateListAnimator="@null"
-        android:textColor="#0f172a"
-        android:textSize="14sp" />
-</LinearLayout>
+        <TextView
+            android:id="@+id/dialog_message"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:fontFamily="sans-serif"
+            android:gravity="center"
+            android:lineSpacingExtra="4dp"
+            android:text="远程控制需要使用无障碍辅助功能，\n现在去开启吗？"
+            android:textColor="#5B5B63"
+            android:textSize="15sp" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/confirm"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:background="@drawable/dialog_glass_confirm"
+            android:elevation="6dp"
+            android:fontFamily="sans-serif"
+            android:gravity="center"
+            android:minHeight="50dp"
+            android:paddingTop="13dp"
+            android:paddingBottom="13dp"
+            android:stateListAnimator="@null"
+            android:text="去开启"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:textFontWeight="600"
+            android:textSize="15sp" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/cancel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/dialog_glass_cancel"
+            android:fontFamily="sans-serif"
+            android:gravity="center"
+            android:minHeight="48dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp"
+            android:stateListAnimator="@null"
+            android:text="取消"
+            android:textAllCaps="false"
+            android:textColor="#111113"
+            android:textFontWeight="600"
+            android:textSize="15sp" />
+    </LinearLayout>
+</FrameLayout>

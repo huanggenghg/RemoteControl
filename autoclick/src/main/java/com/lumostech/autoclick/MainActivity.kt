@@ -3,6 +3,7 @@ package com.lumostech.autoclick
 import android.content.SharedPreferences
 import android.content.Intent
 import android.app.Activity
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.Build
@@ -12,10 +13,18 @@ import android.view.LayoutInflater
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.*
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.databinding.DataBindingUtil
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.Lifecycle
@@ -32,6 +41,13 @@ import com.lumostech.autoclick.ui.scheduleEditorWidthPixels
 import com.lumostech.autoclick.ui.setScheduleBusy
 import com.lumostech.autoclick.ui.showScheduleError
 import com.lumostech.autoclick.ui.theme.AutoclickTheme
+import com.lumostech.autoclick.ui.theme.GlassPageBackdrop
+import com.lumostech.autoclick.ui.theme.GlassActionButton
+import com.lumostech.autoclick.ui.theme.GlassButtonStyle
+import com.lumostech.autoclick.ui.theme.GlassDialog
+import com.lumostech.autoclick.ui.theme.GlassDialogHeader
+import com.lumostech.autoclick.ui.theme.GlassPalette
+import com.lumostech.autoclick.ui.theme.GlassTextButton
 import com.lumostech.autoclick.screenshot.MediaProjectionCaptureService
 import com.lumostech.autoclick.screenshot.ClickScreenshotRepository
 import com.lumostech.autoclick.ui.ClickTaskDetailScreen
@@ -113,6 +129,10 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        )
         Logger.isEnabled = BuildConfig.DEBUG
         Logger.tagPrefix = "Autoclick"
         store = ClickTaskStore(this)
@@ -188,6 +208,11 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
                     }
                 }
                 if (!ready) {
+                    // Keep the luminous glass backdrop behind the modal so the dimmed layer still
+                    // carries the product's material, even before the home content is reachable.
+                    Box(Modifier.fillMaxSize()) {
+                        GlassPageBackdrop(Modifier.matchParentSize())
+                    }
                     if (foreground) {
                         PermissionGateDialog(gatePhase, permissions, ::openAccessibilitySettings, ::openOverlaySettings, ::openTimingSettings,
                             onPrivacy = { startActivity(LocalInfoActivity.intent(this@MainActivity)) },
@@ -234,7 +259,7 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
                         onDelete = {
                             if (candidate.id == task?.id && allowed(ClickTaskAction.DELETE)) {
                                 editViewModel.dismiss()
-                                mutateTask { controller.delete() }
+                                mutateTask { controller.delete(candidate.id) }
                             }
                         },
                         onSave = { hour, minute, days ->
@@ -242,27 +267,45 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
                         })
                 }
                 trialCandidate?.let { candidate ->
-                    AlertDialog(
+                    GlassDialog(
                         onDismissRequest = { trialCandidate = null },
-                        title = { Text("试运行保存的点击") },
-                        text = {
+                    ) {
+                        GlassDialogHeader(R.drawable.ic_task_play, "试运行保存的点击")
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             val mode = if (candidate.screenshotRefs.isEmpty()) "旧任务按录制间隔点击。"
                                 else "每步会截屏核对页面，匹配后点击，超时停止。"
-                            Text("会真实点击 ${candidate.points.size} 个位置。$mode\n\n确认后有 5 秒切回目标页面，可随时用悬浮按钮停止并停用任务。试运行不消耗当天的定时次数。")
-                        },
-                        confirmButton = {
-                            TextButton(onClick = {
+                            Text(
+                                text = "会真实点击 ${candidate.points.size} 个位置。$mode",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = GlassPalette.Ink
+                            )
+                            Text(
+                                text = "确认后有 5 秒切回目标页面，可随时用悬浮按钮停止并停用任务。试运行不消耗当天的定时次数。",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = GlassPalette.InkSecondary
+                            )
+                        }
+                        GlassActionButton(
+                            text = "开始 5 秒倒计时",
+                            icon = R.drawable.ic_task_play,
+                            onClick = {
                                 trialCandidate = null
-                                if (!requireReady()) return@TextButton
+                                if (!requireReady()) return@GlassActionButton
                                 if (!ClickExecutionSession.startTrial(this@MainActivity, candidate)) {
                                     refreshGate()
                                     if (permissionsReady)
                                         Toast.makeText(this@MainActivity, "无法开始试运行，请查看执行状态", Toast.LENGTH_LONG).show()
                                 }
-                            }) { Text("开始 5 秒倒计时") }
-                        },
-                        dismissButton = { TextButton(onClick = { trialCandidate = null }) { Text("取消") } }
-                    )
+                            },
+                            style = GlassButtonStyle.Primary,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        GlassTextButton(
+                            text = "取消",
+                            onClick = { trialCandidate = null },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
         }
@@ -387,11 +430,8 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
     override fun onPointLongClick() {
         if (!requireReady()) return
         val service = AccessibilityCoreService.accessibilityCoreService ?: return
-        if (service.getRecordedClickPoints().isEmpty()) {
-            Toast.makeText(this, "请先轻点悬浮按钮，录制至少一个点击", Toast.LENGTH_SHORT).show()
-            return
-        }
         val binding = DataBindingUtil.inflate<LayoutConfirmBinding>(LayoutInflater.from(this), R.layout.layout_confirm, null, false)
+        binding.closePanel.visibility = android.view.View.VISIBLE
         val session = recoveryViewModel.session
         binding.configureScheduleEditor(session?.hour ?: task?.hour ?: binding.timePicker.hour,
             session?.minute ?: task?.minute ?: binding.timePicker.minute,
@@ -400,7 +440,8 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
         }
         val handler = ConfirmEventHandler(binding, lifecycleScope, controller, ::requireReady, recoveryViewModel)
         binding.confirm.setOnClickListener(handler::onConfirmClick)
-        binding.cancel.setOnClickListener(handler::onCancelClick)
+        binding.cancel.setOnClickListener(handler::onDismissClick)
+        binding.closePanel.setOnClickListener(handler::onDismissClick)
         confirmBinding = binding
         updateRecoveryPanel()
         service.setFloatCustomView(binding.root, scheduleEditorWidthPixels(resources))
@@ -485,6 +526,7 @@ class MainActivity : AccessibilityActivity(), AccessibilityCoreService.OnPointLo
             weekdaysPicker.setOnWeekdaysChangeListener(null)
             confirm.setOnClickListener(null)
             cancel.setOnClickListener(null)
+            closePanel.setOnClickListener(null)
         }
         confirmBinding = null
         store.stopObserving(preferenceListener)

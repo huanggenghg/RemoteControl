@@ -1,17 +1,21 @@
 package com.lumostech.remotecontrol.activity
 
 import android.annotation.SuppressLint
+import android.app.Dialog
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.text.TextUtils
+import android.util.TypedValue
 import android.view.View
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.widget.AppCompatButton
-import androidx.appcompat.widget.Toolbar
-import androidx.constraintlayout.widget.Group
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.addTextChangedListener
 import androidx.lifecycle.lifecycleScope
 import com.lumostech.remotecontrol.R
@@ -32,22 +36,27 @@ class MainActivity : MediaProjectionActivity(), View.OnClickListener {
     private var fabAssist: AppCompatButton? = null
     private var tvCode: TextView? = null
     private var terminal: AppCompatButton? = null
-    private var groupMain: Group? = null
-    private var groupProjecting: Group? = null
-    private var groupCodeInput: Group? = null
-    private var toolbar: Toolbar? = null
+    private var screenMain: View? = null
+    private var screenProjecting: View? = null
+    private var screenInput: View? = null
+    private var navBack: View? = null
     private var goAssist: AppCompatButton? = null
     private var tvCodeInput: EditText? = null
     private var tvCodeProjecting: TextView? = null
     private var tvWaiting: TextView? = null
     private var adbInput: LocalAdbInputSession? = null
     private var adbJob: Job? = null
-    private var adbSetupDialog: AlertDialog? = null
+    private var adbSetupDialog: Dialog? = null
 
     @SuppressLint("CutPasteId")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        )
         setContentView(R.layout.activity_main)
+        applyWindowInsets()
         initViews()
         initCode()
         if (savedInstanceState?.getBoolean(SHOW_ADB_SETUP) == true) showAdbSetup(rememberedAdbPort())
@@ -93,14 +102,13 @@ class MainActivity : MediaProjectionActivity(), View.OnClickListener {
         tvCode = findViewById(R.id.tv_code)
         tvCodeProjecting = findViewById(R.id.tv_code_projecting)
         terminal = findViewById(R.id.terminal)
-        toolbar = findViewById(R.id.toolbar)
         goAssist = findViewById(R.id.go_assist)
         tvCodeInput = findViewById(R.id.tv_code_input)
         tvWaiting = findViewById(R.id.text_waiting)
-
-        groupMain = findViewById(R.id.group_main)
-        groupProjecting = findViewById(R.id.group_projecting)
-        groupCodeInput = findViewById(R.id.group_code_input)
+        screenMain = findViewById(R.id.screen_main)
+        screenProjecting = findViewById(R.id.screen_projecting)
+        screenInput = findViewById(R.id.screen_input)
+        navBack = findViewById(R.id.nav_back)
 
         fabProjection?.setOnClickListener(this)
         fabAssist?.setOnClickListener(this)
@@ -109,7 +117,23 @@ class MainActivity : MediaProjectionActivity(), View.OnClickListener {
         switchStatus(Status.MAIN)
         tvCodeInput?.addTextChangedListener { text ->
             goAssist?.isEnabled = text?.length == 6
+            val empty = text.isNullOrEmpty()
+            tvCodeInput?.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (empty) 24f else 36f)
+            tvCodeInput?.letterSpacing = if (empty) 0.04f else 0.16f
         }
+    }
+
+    private fun applyWindowInsets() {
+        val uiLayer = findViewById<View>(R.id.ui_layer)
+        ViewCompat.setOnApplyWindowInsetsListener(uiLayer) { view, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            insets
+        }
+        ViewCompat.requestApplyInsets(uiLayer)
     }
 
     private fun initCode() {
@@ -189,41 +213,39 @@ class MainActivity : MediaProjectionActivity(), View.OnClickListener {
 
     // 显示返回键
     private fun showBackButton() {
-        toolbar?.setNavigationIcon(R.drawable.icon_back)
-        toolbar!!.setNavigationOnClickListener { v: View? ->
-            switchStatus(Status.MAIN)
-        }
+        navBack?.visibility = View.VISIBLE
+        navBack?.setOnClickListener { switchStatus(Status.MAIN) }
     }
 
     // 隐藏返回键
     private fun hideBackButton() {
-        toolbar?.setNavigationIcon(null)
-        toolbar?.setNavigationOnClickListener(null)
+        navBack?.visibility = View.GONE
+        navBack?.setOnClickListener(null)
     }
 
     private fun switchStatus(status: Status) {
         when (status) {
             Status.MAIN -> {
-                groupMain?.visibility = View.VISIBLE
-                groupProjecting?.visibility = View.GONE
-                groupCodeInput?.visibility = View.GONE
+                screenMain?.visibility = View.VISIBLE
+                screenProjecting?.visibility = View.GONE
+                screenInput?.visibility = View.GONE
                 hideBackButton()
                 pauseCast()
             }
 
             Status.ASSIST -> {
-                groupMain?.visibility = View.GONE
-                groupProjecting?.visibility = View.VISIBLE
+                screenMain?.visibility = View.GONE
+                screenProjecting?.visibility = View.VISIBLE
                 tvCodeProjecting?.text = projectingCode((tvCode?.text ?: "") as String)
-                groupCodeInput?.visibility = View.GONE
+                screenInput?.visibility = View.GONE
                 showBackButton()
                 startCast()
             }
 
             Status.INPUT -> {
-                groupMain?.visibility = View.GONE
-                groupProjecting?.visibility = View.GONE
-                groupCodeInput?.visibility = View.VISIBLE
+                screenMain?.visibility = View.GONE
+                screenProjecting?.visibility = View.GONE
+                screenInput?.visibility = View.VISIBLE
                 showBackButton()
             }
         }
