@@ -2,9 +2,9 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#FAFAFC" />
+            <solid android:color="@color/lg_card" />
             <corners android:radius="26dp" />
-            <stroke android:width="0.8dp" android:color="#1A111113" />
+            <stroke android:width="0.8dp" android:color="@color/lg_hairline" />
         </shape>
     </item>
 </layer-list>

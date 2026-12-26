@@ -2,25 +2,25 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_enabled="false">
         <shape android:shape="rectangle">
-            <solid android:color="#E9E9ED" />
+            <solid android:color="@color/lg_disabled" />
             <corners android:radius="24dp" />
-            <stroke android:width="0.8dp" android:color="#1A111113" />
+            <stroke android:width="0.8dp" android:color="@color/lg_hairline" />
         </shape>
     </item>
     <item android:state_pressed="true">
         <layer-list>
             <item>
                 <shape android:shape="rectangle">
-                    <solid android:color="#E5E5EA" />
+                    <solid android:color="@color/lg_pressed" />
                     <corners android:radius="24dp" />
-                    <stroke android:width="0.8dp" android:color="#26111113" />
+                    <stroke android:width="0.8dp" android:color="@color/lg_rim" />
                 </shape>
             </item>
             <item android:left="1dp" android:top="1dp" android:right="1dp" android:bottom="1dp">
                 <shape android:shape="rectangle">
                     <solid android:color="@android:color/transparent" />
                     <corners android:radius="23dp" />
-                    <stroke android:width="0.8dp" android:color="#99FFFFFF" />
+                    <stroke android:width="0.8dp" android:color="@color/lg_shine" />
                 </shape>
             </item>
         </layer-list>
@@ -29,16 +29,16 @@
         <layer-list>
             <item>
                 <shape android:shape="rectangle">
-                    <solid android:color="#F8F8FA" />
+                    <solid android:color="@color/lg_control" />
                     <corners android:radius="24dp" />
-                    <stroke android:width="0.8dp" android:color="#26111113" />
+                    <stroke android:width="0.8dp" android:color="@color/lg_rim" />
                 </shape>
             </item>
             <item android:left="1dp" android:top="1dp" android:right="1dp" android:bottom="1dp">
                 <shape android:shape="rectangle">
                     <solid android:color="@android:color/transparent" />
                     <corners android:radius="23dp" />
-                    <stroke android:width="0.8dp" android:color="#CCFFFFFF" />
+                    <stroke android:width="0.8dp" android:color="@color/lg_control_glass" />
                 </shape>
             </item>
         </layer-list>

@@ -2,7 +2,6 @@ package com.lumostech.remotecontrol.ui
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.util.AttributeSet
 import android.view.View
@@ -23,7 +22,7 @@ class FineGridBackdropView @JvmOverloads constructor(
         color = ContextCompat.getColor(context, R.color.glass_page)
     }
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(12, 17, 17, 19)
+        color = ContextCompat.getColor(context, com.lumostech.accessibilitycore.R.color.lg_grid)
         strokeWidth = 0.6f * density
         style = Paint.Style.STROKE
     }

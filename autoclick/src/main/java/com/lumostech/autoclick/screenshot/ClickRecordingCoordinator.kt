@@ -8,6 +8,7 @@ import com.lumostech.accessibilitycore.ClickRecordingTransaction
 import com.lumostech.accessibilitycore.ClickSequenceCodec
 import com.lumostech.accessibilitycore.ClickScreenshotRef
 import com.lumostech.autoclick.ClickTaskStore
+import com.lumostech.autoclick.ui.widget.RecordingIconView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -71,6 +72,7 @@ class ClickRecordingCoordinator(context: Context, private val scope: CoroutineSc
                         }
                         val next = withContext(Dispatchers.IO) {
                             repository.write(UUID.randomUUID().toString(), before.points.size, bitmap)
+                                .copy(markerVersion = RecordingIconView.MARKER_VERSION)
                         }
                         newRef = next
                         var refs = before.screenshotRefs + next

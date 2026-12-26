@@ -22,7 +22,7 @@
             android:fontFamily="sans-serif"
             android:gravity="center"
             android:text="辅助功能"
-            android:textColor="#111113"
+            android:textColor="@color/lg_ink"
             android:textFontWeight="600"
             android:textSize="22sp" />
 
@@ -35,7 +35,7 @@
             android:gravity="center"
             android:lineSpacingExtra="4dp"
             android:text="远程控制需要使用无障碍辅助功能，\n现在去开启吗？"
-            android:textColor="#5B5B63"
+            android:textColor="@color/lg_secondary"
             android:textSize="15sp" />
 
         <androidx.appcompat.widget.AppCompatButton
@@ -71,7 +71,7 @@
             android:stateListAnimator="@null"
             android:text="取消"
             android:textAllCaps="false"
-            android:textColor="#111113"
+            android:textColor="@color/lg_ink"
             android:textFontWeight="600"
             android:textSize="15sp" />
     </LinearLayout>

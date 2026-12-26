@@ -286,10 +286,9 @@ class ClickTaskStore internal constructor(private val preferences: SharedPrefere
 }
 
 private fun encodeScreenshotRefs(refs: List<ClickScreenshotRef>): JSONArray = JSONArray().apply {
-    refs.forEach { ref -> put(JSONObject().put("fileName", ref.fileName).put("width", ref.width).put("height", ref.height)) }
+    refs.forEach { put(it.toJson()) }
 }
 
 private fun decodeScreenshotRefs(array: JSONArray): List<ClickScreenshotRef> = List(array.length()) { index ->
-    val item = array.getJSONObject(index)
-    ClickScreenshotRef(item.getString("fileName"), item.getInt("width"), item.getInt("height"))
+    ClickScreenshotRef.fromJson(array.getJSONObject(index))
 }

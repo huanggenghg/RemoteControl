@@ -80,14 +80,12 @@ class ClickSequenceStore(private val preferences: SharedPreferences) {
 
 private fun encodeScreenshotRefs(refs: List<ClickScreenshotRef>): String =
     org.json.JSONArray().apply {
-        refs.forEach { ref -> put(org.json.JSONObject().put("fileName", ref.fileName)
-            .put("width", ref.width).put("height", ref.height)) }
+        refs.forEach { put(it.toJson()) }
     }.toString()
 
 private fun decodeScreenshotRefs(encoded: String?): List<ClickScreenshotRef> = runCatching {
     val array = org.json.JSONArray(encoded ?: "[]")
     List(array.length()) { index ->
-        val item = array.getJSONObject(index)
-        ClickScreenshotRef(item.getString("fileName"), item.getInt("width"), item.getInt("height"))
+        ClickScreenshotRef.fromJson(array.getJSONObject(index))
     }.takeIf { refs -> refs.all { it.isValid() } }.orEmpty()
 }.getOrDefault(emptyList())

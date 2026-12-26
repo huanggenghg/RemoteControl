@@ -8,6 +8,7 @@
     tools:context=".activity.MainActivity">
 
     <com.lumostech.remotecontrol.ui.FineGridBackdropView
+        android:id="@+id/page_grid"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:importantForAccessibility="no" />
@@ -26,17 +27,26 @@
         android:layout_marginTop="8dp"
         android:layout_marginEnd="20dp"
         android:background="@drawable/bg_glass_topbar"
+        android:clickable="true"
+        android:focusable="false"
+        android:importantForAccessibility="no"
         android:elevation="4dp">
+
+        <com.lumostech.remotecontrol.ui.ToolbarBackdropView
+            android:id="@+id/toolbar_backdrop"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no" />
 
         <ImageButton
             android:id="@+id/nav_back"
-            android:layout_width="42dp"
-            android:layout_height="42dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_gravity="start|center_vertical"
-            android:layout_marginStart="5dp"
+            android:layout_marginStart="2dp"
             android:background="@drawable/bg_glass_circle_light"
             android:contentDescription="返回"
-            android:padding="9dp"
+            android:padding="12dp"
             android:src="@drawable/ic_back"
             android:visibility="gone"
             android:tint="@color/glass_ink" />
@@ -54,23 +64,23 @@
             android:textSize="17sp" />
 
         <Space
-            android:layout_width="42dp"
-            android:layout_height="42dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_gravity="end|center_vertical"
-            android:layout_marginEnd="5dp" />
+            android:layout_marginEnd="2dp" />
     </FrameLayout>
 
     <FrameLayout
         android:id="@+id/content_area"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:paddingTop="78dp">
+        android:layout_height="match_parent">
 
         <!-- Main screen: show a code to receive help, or enter a code to help someone. -->
         <ScrollView
             android:id="@+id/screen_main"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:paddingTop="78dp"
             android:clipToPadding="false"
             android:fillViewport="true"
             android:scrollbars="none">
@@ -119,8 +129,12 @@
                         android:textFontWeight="500"
                         android:textSize="17sp" />
 
-                    <TextView
+                    <androidx.appcompat.widget.AppCompatTextView
                         android:id="@+id/tv_code"
+                        app:autoSizeTextType="uniform"
+                        app:autoSizeMinTextSize="14sp"
+                        app:autoSizeMaxTextSize="42sp"
+                        app:autoSizeStepGranularity="1sp"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
@@ -189,7 +203,7 @@
             android:id="@+id/screen_input"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:clipToPadding="false"
+            android:layout_marginTop="78dp"
             android:fillViewport="true"
             android:scrollbars="none"
             android:visibility="gone">
@@ -220,6 +234,8 @@
                         android:orientation="horizontal">
 
                         <FrameLayout
+                            android:id="@+id/input_decoration"
+                            android:layout_marginEnd="14dp"
                             android:layout_width="52dp"
                             android:layout_height="52dp"
                             android:background="@drawable/bg_glass_tile_light">
@@ -236,7 +252,6 @@
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="14dp"
                             android:layout_weight="1"
                             android:orientation="vertical">
 
@@ -303,6 +318,8 @@
                         android:padding="12dp">
 
                         <ImageView
+                            android:id="@+id/hint_decoration"
+                            android:layout_marginEnd="10dp"
                             android:layout_width="26dp"
                             android:layout_height="26dp"
                             android:importantForAccessibility="no"
@@ -313,7 +330,6 @@
                             android:id="@+id/tv_text_input"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="10dp"
                             android:layout_weight="1"
                             android:fontFamily="sans-serif"
                             android:lineSpacingExtra="4dp"
@@ -330,6 +346,7 @@
             android:id="@+id/screen_projecting"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:paddingTop="78dp"
             android:clipToPadding="false"
             android:fillViewport="true"
             android:scrollbars="none"
@@ -434,8 +451,12 @@
                                 android:textSize="14sp" />
                         </LinearLayout>
 
-                        <TextView
+                        <androidx.appcompat.widget.AppCompatTextView
                             android:id="@+id/tv_code_projecting"
+                            app:autoSizeTextType="uniform"
+                            app:autoSizeMinTextSize="14sp"
+                            app:autoSizeMaxTextSize="34sp"
+                            app:autoSizeStepGranularity="1sp"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"

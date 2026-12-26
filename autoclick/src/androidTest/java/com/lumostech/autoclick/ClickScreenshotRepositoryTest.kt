@@ -22,9 +22,13 @@ class ClickScreenshotRepositoryTest {
         val bottom = ClickCounterPoint(128f, 288f, 1000L)
         try {
             val saved = repository.write(session, 0, blank).also { refs.add(it) }
-            val second = repository.write(session, 1, blank).also { refs.add(it) }
+            val second = repository.write(session, 1, blank).copy(markerVersion = 2).also { refs.add(it) }
             val firstPair = repository.addArrow(saved, second, top, bottom)
             refs.addAll(listOf(firstPair.previousRef, firstPair.currentRef))
+            assertEquals(0, firstPair.previousRef.markerVersion)
+            assertEquals(2, firstPair.currentRef.markerVersion)
+            assertEquals(second, ClickScreenshotRef.fromJson(second.toJson()))
+            assertEquals(saved, ClickScreenshotRef.fromJson(saved.toJson().apply { remove("markerVersion") }))
             firstPair.commit(setOf(saved))
 
             val third = repository.write(session, 2, blank).also { refs.add(it) }

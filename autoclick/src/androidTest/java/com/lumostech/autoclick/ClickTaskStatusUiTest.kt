@@ -3,6 +3,10 @@ package com.lumostech.autoclick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import android.app.UiAutomation
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -20,6 +24,7 @@ import com.lumostech.accessibilitycore.ClickCounterPoint
 import com.lumostech.accessibilitycore.ClickRecordingProtection
 import com.lumostech.accessibilitycore.ClickSequenceStore
 import com.lumostech.accessibilitycore.ClickScreenshotRef
+import com.lumostech.autoclick.screenshot.ClickScreenshotRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -92,8 +97,10 @@ class ClickTaskStatusUiTest {
         val automatic = shell("settings --user 0 get system accelerometer_rotation")
         try {
             shell("settings --user 0 put system font_scale 1.5")
+            // Keep the requested display rotation across ActivityScenario recreation.
+            shell("settings --user 0 put system accelerometer_rotation 0")
             for (rotation in listOf(UiAutomation.ROTATION_FREEZE_0, UiAutomation.ROTATION_FREEZE_90)) {
-                automation.setRotation(rotation)
+                shell("settings --user 0 put system user_rotation $rotation")
                 ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                     compose.waitUntil(5_000) {
                         var ready = false
@@ -110,7 +117,6 @@ class ClickTaskStatusUiTest {
                 }
             }
         } finally {
-            automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
             for ((key, value) in listOf("user_rotation" to rotation, "accelerometer_rotation" to automatic)) {
                 if (value == "null") shell("settings --user 0 delete system $key")
                 else shell("settings --user 0 put system $key $value")
@@ -174,6 +180,37 @@ class ClickTaskStatusUiTest {
             waitForIcon("开始录制")
             compose.onNodeWithContentDescription("继续录制").assertDoesNotExist()
             compose.onNodeWithText("草稿", substring = true).assertDoesNotExist()
+        }
+    }
+
+    @Test fun fullScreenScreenshotKeepsReturnActionUsableOverBusyContent() {
+        val repository = ClickScreenshotRepository(context)
+        val size = requireNotNull(task.protection)
+        val image = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+        val paint = Paint()
+        val canvas = Canvas(image)
+        canvas.drawColor(Color.WHITE)
+        for (x in 0 until size.width step 100) {
+            paint.color = if (x % 200 == 0) Color.BLUE else Color.RED
+            canvas.drawRect(x.toFloat(), 0f, x + 50f, size.height.toFloat(), paint)
+        }
+        val ref = repository.write(java.util.UUID.randomUUID().toString(), 0, image)
+        image.recycle()
+        try {
+            assertTrue(store.save(task.copy(screenshotRefs = listOf(ref))))
+            ActivityScenario.launch(MainActivity::class.java).use {
+                waitForIcon("停用任务")
+                compose.onNodeWithText("下次：", substring = true).performScrollTo().performClick()
+                waitForIcon("第 1 步录制页面")
+                compose.onNodeWithContentDescription("第 1 步录制页面").performClick()
+                waitFor("返回步骤")
+                compose.onNodeWithText("返回步骤").assertIsDisplayed()
+                capture("image-lens")
+                compose.onNodeWithText("返回步骤").performClick()
+                waitFor("返回定时任务")
+            }
+        } finally {
+            repository.delete(listOf(ref))
         }
     }
 

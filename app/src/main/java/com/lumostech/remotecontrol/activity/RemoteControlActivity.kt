@@ -169,46 +169,10 @@ class RemoteControlActivity : CommunicationActivity(), View.OnClickListener {
                 sendCommand(RemoteCommand("recents"))
             }
 
-            R.id.more_hor -> {
-                val isShowHor = "left" == moreHorBtn?.tag
-                AnimUtils.showHorView(
-                    this,
-                    isShowHor,
-                    {
-                        if (isShowHor) {
-                            moreHorBtn?.tag = "right"
-                            moreHorBtn?.setImageResource(R.drawable.ic_chevron_right)
-                        } else {
-                            moreHorBtn?.tag = "left"
-                            moreHorBtn?.setImageResource(R.drawable.ic_chevron_left)
-                        }
-                    },
-                    moreHorBtn!!,
-                    scrollUpView!!,
-                    scrollDownView!!,
-                    scrollLeftView!!,
-                    scrollRightView!!
-                )
-            }
-
-            R.id.more_ver -> {
-                val isShowVer = "up" == moreVerBtn?.tag
-                AnimUtils.showVerView(
-                    this,
-                    isShowVer,
-                    {
-                        if (isShowVer) {
-                            moreVerBtn?.tag = "down"
-                            moreVerBtn?.setImageResource(R.drawable.ic_chevron_down)
-                        } else {
-                            moreVerBtn?.tag = "up"
-                            moreVerBtn?.setImageResource(R.drawable.ic_chevron_up)
-                        }
-                    },
-                    moreVerBtn!!,
-                    bottomControls!!
-                )
-            }
+            R.id.more_hor -> AnimUtils.toggleControls(
+                moreHorBtn!!, true, scrollUpView!!, scrollDownView!!, scrollLeftView!!, scrollRightView!!
+            )
+            R.id.more_ver -> AnimUtils.toggleControls(moreVerBtn!!, false, bottomControls!!)
         }
     }
 

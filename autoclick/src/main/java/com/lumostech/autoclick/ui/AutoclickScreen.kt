@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -76,6 +78,9 @@ import com.lumostech.autoclick.ui.theme.GlassPalette
 import com.lumostech.autoclick.ui.theme.GlassPanel
 import com.lumostech.autoclick.ui.theme.GlassStatusChip
 import com.lumostech.autoclick.ui.theme.GlassStatusTone
+import com.lumostech.autoclick.ui.theme.rememberGlassBackdrop
+import com.lumostech.autoclick.ui.theme.glassSource
+import com.lumostech.autoclick.ui.theme.glassPress
 import com.lumostech.autoclick.ui.theme.GlassToolbarGroup
 import java.util.Locale
 
@@ -107,7 +112,8 @@ fun AutoclickScreen(
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val fontScale = density.fontScale
-    val compactHeader = fontScale > 1.3f
+    val width = LocalConfiguration.current.screenWidthDp
+    val compactHeader = fontScale > 1.3f || width < 360
     fun action(which: ClickTaskAction): ClickTaskActionState = if (storageUnconfirmed)
         ClickTaskActionState(false, "保存状态未确认，请稍候重试")
     else taskActionState(
@@ -116,7 +122,8 @@ fun AutoclickScreen(
     )
 
     Box(Modifier.fillMaxSize()) {
-        GlassPageBackdrop(Modifier.matchParentSize())
+        val backdrop = rememberGlassBackdrop()
+        GlassPageBackdrop(Modifier.matchParentSize().glassSource(backdrop))
         Box(
             Modifier.fillMaxSize().safeDrawingPadding(),
             contentAlignment = Alignment.TopCenter
@@ -132,7 +139,9 @@ fun AutoclickScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(if (compactHeader) 6.dp else 9.dp)
                 ) {
-                    AutoClickGlassMark(size = if (compactHeader) 40.dp else 46.dp)
+                    if (!compactHeader || width >= 380) {
+                        AutoClickGlassMark(size = if (compactHeader) 40.dp else 46.dp)
+                    }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
                             text = "自动点击",
@@ -140,7 +149,7 @@ fun AutoclickScreen(
                             else MaterialTheme.typography.headlineMedium,
                             color = GlassPalette.Ink,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
+                            maxLines = if (compactHeader) 2 else 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         if (!compactHeader) {
@@ -151,11 +160,13 @@ fun AutoclickScreen(
                             )
                         }
                     }
-                    GlassToolbarGroup {
-                        val toolSize = if (compactHeader) 40.dp else 46.dp
+                    GlassToolbarGroup(backdrop) {
+                        val privacyPress = remember { MutableInteractionSource() }
+                        val helpPress = remember { MutableInteractionSource() }
                         IconButton(
                             onClick = onPrivacy,
-                            modifier = Modifier.size(toolSize)
+                            interactionSource = privacyPress,
+                            modifier = Modifier.size(48.dp).glassPress(privacyPress)
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_task_privacy),
@@ -166,7 +177,8 @@ fun AutoclickScreen(
                         }
                         IconButton(
                             onClick = onHelp,
-                            modifier = Modifier.size(toolSize)
+                            interactionSource = helpPress,
+                            modifier = Modifier.size(48.dp).glassPress(helpPress)
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_task_help),
@@ -482,7 +494,7 @@ fun AutoclickScreen(
                                                     icon = R.drawable.ic_task_restart,
                                                     onClick = { onRecord(true) },
                                                     enabled = canRecord,
-                                                    size = 42.dp
+                                                    size = 48.dp
                                                 )
                                             }
                                         }
@@ -532,7 +544,7 @@ fun AutoclickScreen(
                                                     icon = R.drawable.ic_task_restart,
                                                     onClick = { onRecord(true) },
                                                     enabled = canRecord,
-                                                    size = 42.dp
+                                                    size = 48.dp
                                                 )
                                             }
                                             GlassActionButton(
@@ -652,7 +664,7 @@ private fun AutoClickGlassMark(size: androidx.compose.ui.unit.Dp) {
                 spotColor = GlassPalette.Shadow.copy(alpha = 0.08f)
             )
             .clip(shape)
-            .background(GlassPalette.Ink)
+            .background(GlassPalette.Shadow)
             .border(
                 0.8.dp,
                 Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.24f), Color.Black.copy(alpha = 0.20f))),

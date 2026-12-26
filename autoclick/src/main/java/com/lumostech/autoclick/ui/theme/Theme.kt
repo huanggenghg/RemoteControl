@@ -3,62 +3,62 @@ package com.lumostech.autoclick.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.res.colorResource
+import com.lumostech.accessibilitycore.R as CoreR
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-/** Semantic colours for the daylight Liquid Glass appearance shared by Compose and XML. */
+/** These resources are shared with the XML controls and follow the current configuration. */
 object GlassPalette {
-    val Accent = Color(0xFF0071E3)
-    val AccentBright = Color(0xFF0A84FF)
-    val AccentDeep = Color(0xFF0059B8)
-    val AccentSoft = Color(0xFFE8F2FF)
-    val Ink = Color(0xFF111113)
-    val InkSecondary = Color(0xFF5B5B63)
-    val InkTertiary = Color(0xFF8A8A92)
-    val Paper = Color(0xFFF2F2F7)
-    val Panel = Color(0xFFFFFFFF)
-    val Outline = Color(0xFFD1D1D6)
-    val Success = Color(0xFF18794E)
-    val SuccessSoft = Color(0xFFE7F5EC)
-    val Danger = Color(0xFFC92A2F)
-    val DangerSoft = Color(0xFFFDECEC)
+    val Accent: Color @Composable get() = colorResource(CoreR.color.lg_blue)
+    val AccentDeep: Color @Composable get() = colorResource(CoreR.color.lg_link)
+    val Ink: Color @Composable get() = colorResource(CoreR.color.lg_ink)
+    val InkSecondary: Color @Composable get() = colorResource(CoreR.color.lg_secondary)
+    val InkTertiary: Color @Composable get() = colorResource(CoreR.color.lg_tertiary)
+    val Paper: Color @Composable get() = colorResource(CoreR.color.lg_paper)
+    val Panel: Color @Composable get() = colorResource(CoreR.color.lg_panel)
+    val Outline: Color @Composable get() = colorResource(CoreR.color.lg_line)
+    val Success: Color @Composable get() = colorResource(CoreR.color.lg_success)
+    val Danger: Color @Composable get() = colorResource(CoreR.color.lg_danger)
+    val DangerSoft: Color @Composable get() = colorResource(CoreR.color.lg_danger_soft)
+    val AccentSoft: Color @Composable get() = colorResource(CoreR.color.lg_blue_soft)
+    val Edge: Color @Composable get() = colorResource(CoreR.color.lg_shine)
+    val Control: Color @Composable get() = colorResource(CoreR.color.lg_control)
+    val Disabled: Color @Composable get() = colorResource(CoreR.color.lg_disabled)
+    val Grid: Color @Composable get() = colorResource(CoreR.color.lg_grid)
     val Shadow = Color(0xFF111113)
-    val GlassEdge = Color(0xFFFFFFFF)
     val Scrim = Color(0xFF071A35)
 }
 
-/** XML and Compose share the same palette, including service-owned overlays. */
 @Composable
 fun AutoclickTheme(content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val base = if (dark) darkColorScheme() else lightColorScheme()
     MaterialTheme(
-        colorScheme = lightColorScheme(
+        colorScheme = base.copy(
             primary = GlassPalette.Accent,
-            onPrimary = Color.White,
+            onPrimary = if (dark) Color(0xFF002548) else Color.White,
             primaryContainer = GlassPalette.AccentSoft,
-            onPrimaryContainer = Color(0xFF00336B),
-            secondary = Color(0xFF5B5B63),
-            onSecondary = Color.White,
-            secondaryContainer = Color(0xFFE8E8ED),
-            onSecondaryContainer = Color(0xFF2C2C2E),
-            tertiary = Color(0xFF6E6E73),
-            onTertiary = Color.White,
+            onPrimaryContainer = GlassPalette.AccentDeep,
+            secondary = GlassPalette.InkSecondary,
+            onSecondary = GlassPalette.Panel,
+            secondaryContainer = GlassPalette.Disabled,
+            onSecondaryContainer = GlassPalette.Ink,
             background = GlassPalette.Paper,
             onBackground = GlassPalette.Ink,
             surface = GlassPalette.Panel,
             onSurface = GlassPalette.Ink,
-            surfaceVariant = Color(0xFFE8E8ED),
+            surfaceVariant = GlassPalette.Disabled,
             onSurfaceVariant = GlassPalette.InkSecondary,
-            outline = Color(0xFF8E8E93),
+            outline = GlassPalette.InkTertiary,
             outlineVariant = GlassPalette.Outline,
             error = GlassPalette.Danger,
-            onError = Color.White,
             errorContainer = GlassPalette.DangerSoft,
-            onErrorContainer = Color(0xFF551016),
-            inverseSurface = Color(0xFF2C2C2E),
-            inverseOnSurface = Color(0xFFF2F2F7),
-            inversePrimary = Color(0xFF64B5FF),
+            onErrorContainer = GlassPalette.Danger,
             surfaceTint = Color.Transparent,
             scrim = GlassPalette.Scrim
         ),

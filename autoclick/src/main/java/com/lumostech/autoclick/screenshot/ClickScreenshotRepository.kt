@@ -54,8 +54,8 @@ class ClickScreenshotRepository(context: Context) {
         require(from.y in 0f..height.toFloat() && to.y in 0f..height.toFloat())
 
         val segments = ArrowSegmenter.split(PointF(from.x, from.y), PointF(to.x, to.y), width, height)
-        val updatedPrevious = ClickScreenshotRef("${UUID.randomUUID()}.png", width, height)
-        val updatedCurrent = ClickScreenshotRef("${UUID.randomUUID()}.png", width, height)
+        val updatedPrevious = previous.copy(fileName = "${UUID.randomUUID()}.png")
+        val updatedCurrent = current.copy(fileName = "${UUID.randomUUID()}.png")
         try {
             writeSegment(previous, updatedPrevious, segments.leftStart, segments.leftEnd, arrowHead = false)
             writeSegment(current, updatedCurrent, segments.rightStart, segments.rightEnd, arrowHead = true)

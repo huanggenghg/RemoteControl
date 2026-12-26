@@ -3,7 +3,7 @@ package com.lumostech.accessibilitycore
 import android.app.Dialog
 import android.content.Context
 import android.content.Intent
-import android.os.Build
+import com.lumostech.accessibilitycore.ui.installModalGlass
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -24,13 +24,7 @@ class FullScreenWidthDialog(
             attributes.width = WindowManager.LayoutParams.MATCH_PARENT
             attributes.height = WindowManager.LayoutParams.WRAP_CONTENT
             decorView.setPadding(0, 0, 0, 0)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                runCatching {
-                    @Suppress("DEPRECATION")
-                    addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    setBackgroundBlurRadius((28 * context.resources.displayMetrics.density).toInt())
-                }
-            }
+            installModalGlass()
         }
         setCanceledOnTouchOutside(true)
         findViewById<View>(R.id.confirm).setOnClickListener(confirmClickListener ?: View.OnClickListener {

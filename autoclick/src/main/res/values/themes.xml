@@ -1,5 +1,5 @@
 <resources>
-    <style name="BaseAutoclickTheme" parent="Theme.Material3.Light.NoActionBar">
+    <style name="BaseAutoclickTheme" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/ac_primary</item>
         <item name="colorOnPrimary">@color/ac_on_primary</item>
         <item name="colorPrimaryContainer">@color/ac_soft</item>
@@ -15,14 +15,14 @@
         <item name="android:colorAccent">@color/ac_primary</item>
         <item name="android:colorBackground">@color/ac_background</item>
         <item name="android:windowBackground">@color/ac_background</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightStatusBar">@bool/lg_light_bars</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
     <style name="Theme.MyApp" parent="BaseAutoclickTheme" />
-    <style name="FullScreenWidthDialog" parent="Theme.Material3.Light.Dialog">
+    <style name="FullScreenWidthDialog" parent="Theme.Material3.DayNight.Dialog">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowIsFloating">true</item>
@@ -50,7 +50,7 @@
         <item name="android:letterSpacing">0.01</item>
     </style>
     <!-- Keeps the native spinner picker while inheriting the glass palette and system type. -->
-    <style name="AutoclickTimePickerTheme" parent="Theme.Material3.Light.NoActionBar">
+    <style name="AutoclickTimePickerTheme" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/ac_primary</item>
         <item name="colorOnPrimary">@color/ac_on_primary</item>
         <item name="colorSurface">@android:color/transparent</item>

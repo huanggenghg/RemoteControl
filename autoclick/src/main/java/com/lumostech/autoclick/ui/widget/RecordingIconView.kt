@@ -9,7 +9,6 @@ import android.graphics.Paint
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.widget.Toast
-import androidx.core.content.ContextCompat
 import com.lumostech.accessibilitycore.ClickCounterIconView
 import com.lumostech.accessibilitycore.ViewModelMain
 import com.lumostech.autoclick.AppPermissions
@@ -22,8 +21,9 @@ class RecordingIconView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 ) : ClickCounterIconView(context, attrs, defStyleAttr) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val accent = ContextCompat.getColor(context, R.color.ac_primary)
-    private val accentDeep = ContextCompat.getColor(context, R.color.ac_primary_pressed)
+    // These values are part of the stored screenshot format and must not follow night mode.
+    private val accent = Color.rgb(0, 113, 227)
+    private val accentDeep = Color.rgb(0, 98, 203)
 
     init {
         contentDescription = "录制按钮：轻点记录位置，长按设置定时任务或关闭悬浮窗"
@@ -56,20 +56,31 @@ class RecordingIconView @JvmOverloads constructor(
     }
 
     /** Same translucent marker as the one visible in a saved screenshot, before the tap was committed. */
-    internal fun recordingMarker(index: Int): Bitmap {
+    internal fun recordingMarker(index: Int, legacy: Boolean = false): Bitmap {
         val size = resources.getDimensionPixelSize(R.dimen.recording_button_size)
         return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also {
             val canvas = Canvas(it)
             canvas.saveLayerAlpha(null, (FLOATING_BUTTON_ALPHA * 255).toInt())
-            drawCounter(canvas, size, size, index)
+            drawCounter(canvas, size, size, index, legacy)
             canvas.restore()
         }
     }
 
-    private fun drawCounter(canvas: Canvas, w: Int, h: Int, count: Int) {
+    private fun drawCounter(canvas: Canvas, w: Int, h: Int, count: Int, legacy: Boolean = false) {
         val size = min(w, h).toFloat()
         val cx = w / 2f
         val cy = h / 2f
+        if (legacy) {
+            paint.style = Paint.Style.FILL
+            paint.color = Color.rgb(18, 107, 96)
+            canvas.drawCircle(cx, cy, size * .46f, paint)
+            paint.style = Paint.Style.STROKE
+            paint.color = Color.WHITE
+            paint.strokeWidth = size * .024f
+            canvas.drawCircle(cx, cy, size * .43f, paint)
+            drawTicksAndNumber(canvas, size, cx, cy, size * .32f, size * .38f, Color.WHITE, count)
+            return
+        }
         val radius = size * .455f
 
         // A pale, luminous glass bubble with a crisp rim and a small wet highlight.
@@ -99,16 +110,22 @@ class RecordingIconView @JvmOverloads constructor(
         paint.strokeWidth = size * .028f
         paint.strokeCap = Paint.Cap.ROUND
         canvas.drawCircle(cx, cy, radius * .61f, paint)
+        drawTicksAndNumber(canvas, size, cx, cy, radius * .70f, radius * .83f, accentDeep, count)
+    }
+
+    private fun drawTicksAndNumber(
+        canvas: Canvas, size: Float, cx: Float, cy: Float,
+        inner: Float, outer: Float, numberColor: Int, count: Int
+    ) {
         paint.strokeWidth = size * .035f
-        val inner = radius * .70f
-        val outer = radius * .83f
+        paint.strokeCap = Paint.Cap.ROUND
         canvas.drawLine(cx, cy - outer, cx, cy - inner, paint)
         canvas.drawLine(cx, cy + inner, cx, cy + outer, paint)
         canvas.drawLine(cx - outer, cy, cx - inner, cy, paint)
         canvas.drawLine(cx + inner, cy, cx + outer, cy, paint)
 
         paint.style = Paint.Style.FILL
-        paint.color = accentDeep
+        paint.color = numberColor
         paint.textAlign = Paint.Align.CENTER
         paint.isFakeBoldText = true
         paint.textSize = min(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 17f, resources.displayMetrics), size * .34f)
@@ -117,7 +134,8 @@ class RecordingIconView @JvmOverloads constructor(
         paint.isFakeBoldText = false
     }
 
-    private companion object {
-        const val FLOATING_BUTTON_ALPHA = 0.50f
+    companion object {
+        internal const val MARKER_VERSION = 2
+        private const val FLOATING_BUTTON_ALPHA = 0.50f
     }
 }

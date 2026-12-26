@@ -5,7 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
-import android.os.Build
+import com.lumostech.accessibilitycore.ui.installModalGlass
 import android.provider.Settings
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -57,18 +57,8 @@ internal fun ComponentActivity.showAdbSetup(
             WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         )
-        addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        attributes = attributes.apply {
-            gravity = Gravity.CENTER
-            dimAmount = 0.28f
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            runCatching {
-                @Suppress("DEPRECATION")
-                addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                setBackgroundBlurRadius((28 * resources.displayMetrics.density).toInt())
-            }
-        }
+        attributes.gravity = Gravity.CENTER
+        installModalGlass()
     }
     dialog.show()
     dialog.window?.setLayout(

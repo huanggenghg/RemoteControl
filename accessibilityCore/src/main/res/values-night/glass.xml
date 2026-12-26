@@ -1,0 +1,26 @@
+<resources>
+    <bool name="lg_light_bars">false</bool>
+    <color name="lg_paper">#101114</color>
+    <color name="lg_panel">#222328</color>
+    <color name="lg_ink">#F5F5FA</color>
+    <color name="lg_secondary">#C2C3CC</color>
+    <color name="lg_tertiary">#ABACB8</color>
+    <color name="lg_line">#505159</color>
+    <color name="lg_blue">#70B6FF</color>
+    <color name="lg_link">#8BC5FF</color>
+    <color name="lg_blue_soft">#193654</color>
+    <color name="lg_success">#68DCA6</color>
+    <color name="lg_danger">#FF989C</color>
+    <color name="lg_danger_soft">#502527</color>
+    <color name="lg_danger_pressed">#652B2E</color>
+    <color name="lg_card">#222328</color>
+    <color name="lg_control">#303137</color>
+    <color name="lg_pressed">#41424A</color>
+    <color name="lg_disabled">#36373D</color>
+    <color name="lg_control_glass">#E63A3B42</color>
+    <color name="lg_rim">#30FFFFFF</color>
+    <color name="lg_hairline">#24FFFFFF</color>
+    <color name="lg_shine">#24FFFFFF</color>
+    <color name="lg_grid">#12FFFFFF</color>
+    <color name="lg_lens_tint">#8A222328</color>
+</resources>

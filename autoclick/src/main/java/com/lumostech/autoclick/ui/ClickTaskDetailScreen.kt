@@ -56,6 +56,8 @@ import com.lumostech.accessibilitycore.ClickScreenshotRef
 import com.lumostech.autoclick.ClickTask
 import com.lumostech.autoclick.screenshot.ClickScreenshotRepository
 import com.lumostech.autoclick.ui.theme.GlassPageBackdrop
+import com.lumostech.autoclick.ui.theme.rememberGlassBackdrop
+import com.lumostech.autoclick.ui.theme.glassSource
 import com.lumostech.autoclick.ui.theme.GlassActionButton
 import com.lumostech.autoclick.ui.theme.GlassButtonStyle
 import com.lumostech.autoclick.ui.theme.GlassPalette
@@ -188,6 +190,7 @@ private fun FullScreenClickScreenshot(image: ImageBitmap, onBack: () -> Unit) {
         controller?.hide(WindowInsetsCompat.Type.systemBars())
         onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
     }
+    val backdrop = rememberGlassBackdrop()
     Box(Modifier.fillMaxSize().background(Color(0xFF05070C))) {
         Image(
             bitmap = image,
@@ -195,6 +198,8 @@ private fun FullScreenClickScreenshot(image: ImageBitmap, onBack: () -> Unit) {
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .fillMaxSize()
+                .glassSource(backdrop)
+                .background(Color(0xFF05070C))
                 .clickable(onClickLabel = "关闭", onClick = onBack)
         )
         Box(
@@ -205,6 +210,7 @@ private fun FullScreenClickScreenshot(image: ImageBitmap, onBack: () -> Unit) {
                 text = "返回步骤",
                 onClick = onBack,
                 style = GlassButtonStyle.Overlay,
+                backdrop = backdrop,
                 compact = true
             )
         }
@@ -242,7 +248,7 @@ private fun ScreenshotTile(
                 spotColor = GlassPalette.Shadow.copy(alpha = 0.10f)
             )
             .clip(shape)
-            .background(Color.White)
+            .background(GlassPalette.Panel)
             .border(0.8.dp, GlassPalette.Ink.copy(alpha = 0.08f), shape),
         contentAlignment = Alignment.Center
     ) {

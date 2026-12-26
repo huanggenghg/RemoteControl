@@ -3,15 +3,15 @@
     <color name="ac_primary">#0071E3</color>
     <color name="ac_primary_pressed">#0062CB</color>
     <color name="ac_on_primary">#FFFFFF</color>
-    <color name="ac_background">#F2F2F7</color>
-    <color name="ac_surface">#FFFFFF</color>
-    <color name="ac_soft">#E8F2FF</color>
-    <color name="ac_text">#111113</color>
-    <color name="ac_text_secondary">#5B5B63</color>
-    <color name="ac_border">#D1D1D6</color>
-    <color name="ac_disabled">#D9DCE1</color>
-    <color name="ac_error">#C92A2F</color>
-    <color name="ac_success">#18794E</color>
-    <color name="ac_weekday_bg">#E9E9ED</color>
+    <color name="ac_background">@color/lg_paper</color>
+    <color name="ac_surface">@color/lg_panel</color>
+    <color name="ac_soft">@color/lg_blue_soft</color>
+    <color name="ac_text">@color/lg_ink</color>
+    <color name="ac_text_secondary">@color/lg_secondary</color>
+    <color name="ac_border">@color/lg_line</color>
+    <color name="ac_disabled">@color/lg_disabled</color>
+    <color name="ac_error">@color/lg_danger</color>
+    <color name="ac_success">@color/lg_success</color>
+    <color name="ac_weekday_bg">@color/lg_disabled</color>
     <color name="ac_scrim">#000000</color>
 </resources>

@@ -4,7 +4,7 @@
         <layer-list>
             <item>
                 <shape android:shape="rectangle">
-                    <solid android:color="#E6FFFFFF" />
+                    <solid android:color="@color/lg_panel" />
                     <corners android:radius="22dp" />
                     <stroke android:width="1.8dp" android:color="@color/glass_accent" />
                 </shape>
@@ -13,7 +13,7 @@
                 <shape android:shape="rectangle">
                     <solid android:color="@android:color/transparent" />
                     <corners android:radius="20dp" />
-                    <stroke android:width="0.8dp" android:color="#99FFFFFF" />
+                    <stroke android:width="0.8dp" android:color="@color/lg_shine" />
                 </shape>
             </item>
         </layer-list>
@@ -22,16 +22,16 @@
         <layer-list>
             <item>
                 <shape android:shape="rectangle">
-                    <solid android:color="#B8FFFFFF" />
+                    <solid android:color="@color/lg_control_glass" />
                     <corners android:radius="22dp" />
-                    <stroke android:width="0.8dp" android:color="#2E111113" />
+                    <stroke android:width="0.8dp" android:color="@color/lg_rim" />
                 </shape>
             </item>
             <item android:left="1dp" android:top="1dp" android:right="1dp" android:bottom="1dp">
                 <shape android:shape="rectangle">
                     <solid android:color="@android:color/transparent" />
                     <corners android:radius="21dp" />
-                    <stroke android:width="0.8dp" android:color="#CCFFFFFF" />
+                    <stroke android:width="0.8dp" android:color="@color/lg_shine" />
                 </shape>
             </item>
         </layer-list>

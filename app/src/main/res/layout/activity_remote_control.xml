@@ -15,7 +15,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <ImageView
+    <androidx.appcompat.widget.AppCompatImageView
         android:id="@+id/iv_monitor"
         android:layout_width="96dp"
         android:layout_height="96dp"
@@ -53,7 +53,7 @@
         app:layout_constraintTop_toBottomOf="@id/iv_monitor" />
 
     <!-- Collapsible scroll pad; the handles stay at the edges when controls are tucked away. -->
-    <ImageButton
+    <androidx.appcompat.widget.AppCompatImageButton
         android:id="@+id/scrollUp"
         android:layout_width="60dp"
         android:layout_height="60dp"
@@ -71,7 +71,7 @@
         app:layout_constraintVertical_chainStyle="packed"
         app:tint="@color/glass_on_dark" />
 
-    <ImageButton
+    <androidx.appcompat.widget.AppCompatImageButton
         android:id="@+id/scrollDown"
         android:layout_width="60dp"
         android:layout_height="60dp"
@@ -88,7 +88,7 @@
         app:layout_constraintTop_toBottomOf="@id/scrollUp"
         app:tint="@color/glass_on_dark" />
 
-    <ImageButton
+    <androidx.appcompat.widget.AppCompatImageButton
         android:id="@+id/scrollLeft"
         android:layout_width="60dp"
         android:layout_height="60dp"
@@ -105,7 +105,7 @@
         app:layout_constraintTop_toBottomOf="@id/scrollDown"
         app:tint="@color/glass_on_dark" />
 
-    <ImageButton
+    <androidx.appcompat.widget.AppCompatImageButton
         android:id="@+id/scrollRight"
         android:layout_width="60dp"
         android:layout_height="60dp"
@@ -122,17 +122,16 @@
         app:layout_constraintTop_toBottomOf="@id/scrollLeft"
         app:tint="@color/glass_on_dark" />
 
-    <ImageButton
+    <androidx.appcompat.widget.AppCompatImageButton
         android:id="@+id/more_hor"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:layout_marginEnd="8dp"
         android:background="@drawable/bg_glass_handle_dark"
         android:contentDescription="展开或收起方向控制"
         android:elevation="8dp"
-        android:padding="10dp"
+        android:padding="12dp"
         android:src="@drawable/ic_chevron_left"
-        android:tag="left"
         app:layout_constraintBottom_toBottomOf="@id/scrollRight"
         app:layout_constraintEnd_toStartOf="@id/scrollUp"
         app:layout_constraintTop_toTopOf="@id/scrollUp"
@@ -150,17 +149,20 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="parent">
 
-        <LinearLayout
+        <com.lumostech.remotecontrol.ui.GlassDock
             android:id="@+id/navigation_dock"
             android:layout_width="wrap_content"
             android:layout_height="60dp"
             android:background="@drawable/bg_glass_dock_dark"
+            android:clickable="true"
+            android:focusable="false"
+            android:importantForAccessibility="no"
             android:elevation="10dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:padding="4dp">
 
-            <ImageButton
+            <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/back"
                 android:layout_width="52dp"
                 android:layout_height="52dp"
@@ -170,7 +172,7 @@
                 android:src="@drawable/ic_back"
                 app:tint="@color/glass_on_dark" />
 
-            <ImageButton
+            <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/home"
                 android:layout_width="52dp"
                 android:layout_height="52dp"
@@ -180,7 +182,7 @@
                 android:src="@drawable/ic_home"
                 app:tint="@color/glass_on_dark" />
 
-            <ImageButton
+            <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/recents"
                 android:layout_width="52dp"
                 android:layout_height="52dp"
@@ -189,13 +191,13 @@
                 android:padding="14dp"
                 android:src="@drawable/ic_recents"
                 app:tint="@color/glass_on_dark" />
-        </LinearLayout>
+        </com.lumostech.remotecontrol.ui.GlassDock>
 
         <Space
             android:layout_width="10dp"
             android:layout_height="1dp" />
 
-        <ImageButton
+        <androidx.appcompat.widget.AppCompatImageButton
             android:id="@+id/exit"
             android:layout_width="60dp"
             android:layout_height="60dp"
@@ -207,18 +209,17 @@
             app:tint="@color/glass_on_dark" />
     </LinearLayout>
 
-    <ImageButton
+    <androidx.appcompat.widget.AppCompatImageButton
         android:id="@+id/more_ver"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:layout_marginEnd="14dp"
         android:layout_marginBottom="8dp"
         android:background="@drawable/bg_glass_handle_dark"
         android:contentDescription="展开或收起导航按键"
         android:elevation="8dp"
-        android:padding="10dp"
+        android:padding="12dp"
         android:src="@drawable/ic_chevron_up"
-        android:tag="up"
         app:layout_constraintBottom_toTopOf="@id/bottom_controls"
         app:layout_constraintEnd_toEndOf="@id/bottom_controls"
         app:tint="@color/glass_on_dark" />

@@ -7,6 +7,8 @@ import android.os.ParcelFileDescriptor
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.core.app.ActivityScenario
 import com.lumostech.accessibilitycore.*
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -17,7 +19,7 @@ class RecordingSessionIntegrationTest {
     private val context = instrumentation.targetContext
     private val raw = context.getSharedPreferences("recording-session-fixture", Context.MODE_PRIVATE)
     private var fail = false
-    private var attempts = 0
+    private val failedWriteAndRollback = CountDownLatch(2)
     private var scenario: ActivityScenario<MainActivity>? = null
     private val failing = object : SharedPreferences by raw {
         override fun edit(): SharedPreferences.Editor {
@@ -25,7 +27,11 @@ class RecordingSessionIntegrationTest {
             return object : SharedPreferences.Editor by editor {
                 override fun putString(key: String?, value: String?) = apply { editor.putString(key, value) }
                 override fun remove(key: String?) = apply { editor.remove(key) }
-                override fun commit(): Boolean { attempts++; val committed = editor.commit(); return !fail && committed }
+                override fun commit(): Boolean {
+                    val committed = editor.commit()
+                    if (fail) failedWriteAndRollback.countDown()
+                    return !fail && committed
+                }
             }
         }
     }
@@ -76,17 +82,19 @@ class RecordingSessionIntegrationTest {
         assertEquals(before, service.getRecordedSnapshot())
     }
     @Test fun failedPointWriteRestoresSnapshot() {
+        lateinit var before: RecordedClickSnapshot
         instrumentation.runOnMainSync {
             assertTrue(service.beginRecordingSession("point-session"))
-            val before = service.getRecordedSnapshot()
+            before = service.getRecordedSnapshot()
             fail = true
-            val beforeAttempts = attempts
             service.recordClick(100f, 200f)
-            assertTrue("Point write was actually attempted", attempts > beforeAttempts)
+        }
+        // The screenshot transaction suspends before committing on the main thread.
+        assertTrue("Both point write and rollback must run", failedWriteAndRollback.await(10, TimeUnit.SECONDS))
+        instrumentation.runOnMainSync {
             assertEquals(before, service.getRecordedSnapshot())
         }
-        assertEquals("point-session", ClickSequenceStore(raw).loadSnapshot().sessionId)
-        assertTrue(ClickSequenceStore(raw).loadSnapshot().points.isEmpty())
+        assertEquals(before, ClickSequenceStore(raw).loadSnapshot())
     }
     @Test fun reconnectLoadsSameSession() {
         val snapshot = RecordedClickSnapshot("session", listOf(ClickCounterPoint(100f, 200f, 0)),

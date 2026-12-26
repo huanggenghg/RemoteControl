@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
@@ -52,8 +53,8 @@ class MainActivity : MediaProjectionActivity(), View.OnClickListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
         )
         setContentView(R.layout.activity_main)
         applyWindowInsets()
@@ -109,28 +110,63 @@ class MainActivity : MediaProjectionActivity(), View.OnClickListener {
         screenProjecting = findViewById(R.id.screen_projecting)
         screenInput = findViewById(R.id.screen_input)
         navBack = findViewById(R.id.nav_back)
+        val config = resources.configuration
+        if (config.screenWidthDp < 320 || config.fontScale >= 1.5f) {
+            findViewById<View>(R.id.input_decoration).visibility = View.GONE
+            findViewById<View>(R.id.hint_decoration).visibility = View.GONE
+        }
 
         fabProjection?.setOnClickListener(this)
         fabAssist?.setOnClickListener(this)
         terminal?.setOnClickListener(this)
         goAssist?.setOnClickListener(this)
         switchStatus(Status.MAIN)
-        tvCodeInput?.addTextChangedListener { text ->
-            goAssist?.isEnabled = text?.length == 6
-            val empty = text.isNullOrEmpty()
-            tvCodeInput?.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (empty) 24f else 36f)
-            tvCodeInput?.letterSpacing = if (empty) 0.04f else 0.16f
+        tvCodeInput?.apply {
+            addTextChangedListener { text ->
+                goAssist?.isEnabled = text?.length == CODE_LENGTH
+                fitCodeInput()
+            }
+            addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+                if (right - left != oldRight - oldLeft) fitCodeInput()
+            }
         }
+    }
+
+    // Editable text has no platform auto-sizing. Reserve room for all six digits and the caret.
+    private fun EditText.fitCodeInput() {
+        val available = width - compoundPaddingLeft - compoundPaddingRight - 2 * resources.displayMetrics.density
+        if (available <= 0) return
+        val empty = text.isNullOrEmpty()
+        letterSpacing = if (empty) 0.04f else 0.16f
+        val sample = if (empty) hint.toString() else "0".repeat(CODE_LENGTH)
+        val maxPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,
+            if (empty) 24f else 36f, resources.displayMetrics)
+        val fitPx = textSize * available / paint.measureText(sample)
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, minOf(maxPx, fitPx))
     }
 
     private fun applyWindowInsets() {
         val uiLayer = findViewById<View>(R.id.ui_layer)
+        val toolbar = findViewById<View>(R.id.toolbar)
+        val input = findViewById<View>(R.id.screen_input)
+        val toolbarSpace = (input.layoutParams as ViewGroup.MarginLayoutParams).topMargin
         ViewCompat.setOnApplyWindowInsetsListener(uiLayer) { view, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            val bottom = maxOf(bars.bottom, ime.bottom)
+            view.setPadding(bars.left, bars.top, bars.right, bottom)
+            // IME hints can leave less than one field of space on small screens.
+            val compact = ime.bottom > bars.bottom && input.hasFocus() &&
+                view.height - bars.top - bottom < toolbarSpace + (tvCodeInput?.height ?: 0)
+            toolbar.visibility = if (compact) View.INVISIBLE else View.VISIBLE
+            val params = input.layoutParams as ViewGroup.MarginLayoutParams
+            val top = if (compact) 0 else toolbarSpace
+            if (params.topMargin != top) {
+                params.topMargin = top
+                input.layoutParams = params
+            }
             insets
         }
         ViewCompat.requestApplyInsets(uiLayer)
@@ -224,6 +260,7 @@ class MainActivity : MediaProjectionActivity(), View.OnClickListener {
     }
 
     private fun switchStatus(status: Status) {
+        findViewById<View>(R.id.toolbar_backdrop).invalidate()
         when (status) {
             Status.MAIN -> {
                 screenMain?.visibility = View.VISIBLE
