@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="color-scheme" content="light">
+  <title>网站流量看板 · opub.cn</title>
+  <style>
+    :root {
+      --bg: #f1f5f2;
+      --surface: #ffffff;
+      --ink: #132b24;
+      --muted: #657a72;
+      --line: #e2eae5;
+      --line-strong: #cfdcd4;
+      --green: #177354;
+      --green-soft: #e5f3ec;
+      --teal: #2e9f85;
+      --teal-soft: #e5f4f1;
+      --orange: #cf7433;
+      --orange-soft: #fbefe5;
+      --amber: #dda04a;
+      --amber-soft: #fbf3e4;
+      --slate: #80918d;
+      --shadow: 0 12px 36px rgba(19, 43, 36, .06), 0 1px 2px rgba(19, 43, 36, .04);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(900px 360px at 85% -80px, rgba(114, 187, 155, .20), transparent 68%),
+        var(--bg);
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    a { color: inherit; }
+    button { font: inherit; }
+    .skip-link {
+      position: absolute; left: 12px; top: -60px; z-index: 20;
+      padding: 8px 14px; border-radius: 8px; background: var(--ink); color: #fff;
+    }
+    .skip-link:focus { top: 12px; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      width: min(1160px, calc(100% - 40px)); margin: 0 auto; padding: 22px 0;
+    }
+    .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; }
+    .brand-mark {
+      display: inline-flex; align-items: flex-end; justify-content: center; gap: 3px;
+      width: 34px; height: 34px; padding: 8px; border-radius: 11px;
+      background: var(--ink); box-shadow: 0 5px 14px rgba(19, 43, 36, .18);
+    }
+    .brand-mark i { display: block; width: 4px; border-radius: 2px; background: #b6edd8; }
+    .brand-mark i:nth-child(1) { height: 7px; opacity: .62; }
+    .brand-mark i:nth-child(2) { height: 12px; opacity: .84; }
+    .brand-mark i:nth-child(3) { height: 17px; }
+    .brand-name { font-size: 17px; font-weight: 750; letter-spacing: -.01em; }
+    .brand-sub { color: var(--muted); font-size: 12.5px; margin-left: 2px; }
+    .top-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .top-links a {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 6px 10px; border-radius: 9px; text-decoration: none;
+      color: #38564c; font-size: 13px; transition: background .16s ease, color .16s ease;
+    }
+    .top-links a:hover { background: rgba(255, 255, 255, .75); color: var(--green); }
+    main { width: min(1160px, calc(100% - 40px)); margin: 0 auto; padding-bottom: 36px; }
+    .hero {
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 30px;
+      padding: 30px 2px 26px; flex-wrap: wrap;
+    }
+    .eyebrow {
+      margin: 0 0 8px; color: var(--green); font-weight: 700;
+      font-size: 11.5px; letter-spacing: .16em; text-transform: uppercase;
+    }
+    h1 { margin: 0; font-size: clamp(31px, 4vw, 46px); line-height: 1.16; letter-spacing: -.04em; font-weight: 800; }
+    .hero-copy { margin: 11px 0 0; max-width: 560px; color: #50665d; font-size: 15px; }
+    .hero-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; padding-bottom: 4px; }
+    .trust-pill {
+      display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px;
+      border: 1px solid #cce3d8; border-radius: 999px; color: #285a47;
+      background: rgba(244, 251, 247, .72); font-size: 12.5px; font-weight: 650;
+    }
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #30a878;
+      box-shadow: 0 0 0 4px rgba(48, 168, 120, .12);
+    }
+    .updated { color: var(--muted); font-size: 12px; text-align: right; }
+    .controls {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin: 0 0 18px; flex-wrap: wrap;
+    }
+    .range-tabs {
+      display: inline-flex; gap: 3px; padding: 4px; border: 1px solid var(--line);
+      border-radius: 13px; background: rgba(255, 255, 255, .72); box-shadow: 0 2px 10px rgba(19, 43, 36, .025);
+    }
+    .range-tabs button {
+      border: 0; border-radius: 9px; padding: 7px 13px; cursor: pointer;
+      color: #557067; background: transparent; font-size: 13px; font-weight: 600;
+      transition: background .15s ease, color .15s ease, box-shadow .15s ease;
+    }
+    .range-tabs button:hover { color: var(--green); }
+    .range-tabs button[aria-pressed="true"] {
+      color: #fff; background: var(--ink); box-shadow: 0 3px 9px rgba(19, 43, 36, .18);
+    }
+    .controls-right { display: flex; align-items: center; gap: 12px; }
+    .range-caption { color: var(--muted); font-size: 12.5px; }
+    .refresh {
+      display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-strong);
+      border-radius: 10px; padding: 7px 11px; cursor: pointer; color: #365449;
+      background: rgba(255, 255, 255, .78); font-size: 12.5px; font-weight: 650;
+    }
+    .refresh:hover { background: #fff; border-color: #b7cdc2; }
+    .refresh:disabled { cursor: default; opacity: .72; }
+    .refresh svg { width: 14px; height: 14px; }
+    .refresh.is-loading svg { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    button:focus-visible, a:focus-visible { outline: 3px solid rgba(46, 159, 133, .5); outline-offset: 2px; }
+    .notice {
+      margin: 0 0 16px; padding: 10px 14px; border: 1px solid #e9c9ad;
+      border-radius: 11px; background: #fff6ec; color: #7c4a20; font-size: 13px;
+    }
+    .cards {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px;
+      transition: opacity .16s ease;
+    }
+    .cards.is-loading { opacity: .58; }
+    .stat-card {
+      position: relative; overflow: hidden; min-height: 176px; padding: 20px 20px 16px;
+      border: 1px solid rgba(213, 226, 218, .9); border-radius: var(--radius);
+      background: var(--surface); box-shadow: var(--shadow);
+    }
+    .stat-card::before {
+      content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--card-color, var(--green));
+    }
+    .stat-card::after {
+      content: ""; position: absolute; right: -22px; bottom: -34px; width: 105px; height: 105px;
+      border-radius: 50%; background: var(--card-soft, var(--green-soft)); opacity: .75;
+    }
+    .stat-home { --card-color: var(--green); --card-soft: var(--green-soft); }
+    .stat-autoclick { --card-color: var(--teal); --card-soft: var(--teal-soft); }
+    .stat-apk { --card-color: var(--orange); --card-soft: var(--orange-soft); }
+    .stat-all { --card-color: var(--slate); --card-soft: #edf1ef; }
+    .stat-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; position: relative; z-index: 1; }
+    .stat-label { font-size: 14px; font-weight: 700; color: #304b40; white-space: nowrap; }
+    .stat-tag {
+      font-size: 10.5px; font-weight: 700; letter-spacing: .07em; color: var(--muted);
+      padding: 2px 6px; border-radius: 5px; background: #f4f8f5;
+    }
+    .stat-value { display: flex; align-items: baseline; gap: 7px; position: relative; z-index: 1; margin-top: 13px; }
+    .stat-value strong { font-size: clamp(32px, 3.8vw, 40px); line-height: 1.08; letter-spacing: -.04em; font-variant-numeric: tabular-nums; font-weight: 780; }
+    .stat-value span { color: var(--muted); font-size: 12px; }
+    .stat-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; position: relative; z-index: 1; margin-top: 12px; color: var(--muted); font-size: 12px; }
+    .stat-foot b { color: var(--ink); font-size: 13px; font-weight: 720; font-variant-numeric: tabular-nums; }
+    .split { display: grid; grid-template-columns: 1.26fr 1fr; gap: 14px; margin-top: 14px; }
+    .panel {
+      border: 1px solid rgba(213, 226, 218, .9); border-radius: var(--radius);
+      background: var(--surface); box-shadow: var(--shadow); padding: 20px;
+    }
+    .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
+    .panel h2 { margin: 0; font-size: 16px; line-height: 1.4; letter-spacing: -.01em; }
+    .panel-kicker { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; color: var(--muted); font-size: 11.5px; }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .legend i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; }
+    .lg-home { background: var(--green); }
+    .lg-autoclick { background: var(--teal); }
+    .lg-apk { background: var(--orange); }
+    .lg-zip { background: var(--amber); }
+    .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 22px; }
+    .chart-title { margin: 0 0 7px; font-size: 12.5px; color: #476157; font-weight: 650; }
+    .chart-wrap { position: relative; }
+    .chart-scroll { overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; scrollbar-width: thin; }
+    .bar-plot { display: flex; gap: 6px; align-items: flex-end; padding-top: 8px; }
+    .bar-col { flex: 1 0 29px; min-width: 29px; text-align: center; }
+    .bar-stack {
+      display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 138px;
+      padding: 0 3px; border-bottom: 1px solid #d8e4dd;
+      background-image: linear-gradient(to top, transparent calc(25% - 1px), #eef3ef calc(25% - 1px), #eef3ef 25%, transparent 25%, transparent calc(50% - 1px), #eef3ef calc(50% - 1px), #eef3ef 50%, transparent 50%, transparent calc(75% - 1px), #eef3ef calc(75% - 1px), #eef3ef 75%, transparent 75%);
+    }
+    .bar { width: min(13px, 42%); min-height: 0; border-radius: 4px 4px 1px 1px; transition: height .25s ease; }
+    .bar-home { background: linear-gradient(180deg, #24916d, var(--green)); }
+    .bar-autoclick { background: linear-gradient(180deg, #55bea3, var(--teal)); }
+    .bar-apk { background: linear-gradient(180deg, #e39154, var(--orange)); }
+    .bar-zip { background: linear-gradient(180deg, #efbd75, var(--amber)); }
+    .bar-date { color: #82938b; font-size: 10px; white-space: nowrap; padding-top: 5px; transform: translateX(-2px); }
+    .chart-empty { position: absolute; inset: 0 0 25px 0; display: flex; align-items: center; justify-content: center; color: #8b9a93; font-size: 12.5px; pointer-events: none; }
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+    .list { display: flex; flex-direction: column; }
+    .list-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 0; border-top: 1px solid #edf2ef; }
+    .list-row:first-child { border-top: 0; padding-top: 2px; }
+    .list-row:last-child { padding-bottom: 0; }
+    .list-main { min-width: 0; }
+    .list-title { color: #29463a; font-weight: 650; font-size: 13.5px; }
+    .list-sub { margin-top: 1px; color: #82938b; font-size: 11.5px; overflow-wrap: anywhere; }
+    .list-metrics { display: flex; align-items: baseline; gap: 9px; flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+    .list-metrics b { font-size: 20px; line-height: 1; letter-spacing: -.02em; }
+    .list-metrics span { font-size: 11.5px; color: var(--muted); }
+    .download-item { align-items: flex-start; }
+    .file-badge {
+      flex: 0 0 auto; width: 39px; height: 39px; display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 11px; font-size: 10px; font-weight: 800; letter-spacing: .03em; margin-right: 10px;
+    }
+    .badge-apk { color: #995218; background: var(--orange-soft); }
+    .badge-zip { color: #84642a; background: var(--amber-soft); }
+    .download-left { display: flex; align-items: flex-start; min-width: 0; }
+    .empty { padding: 12px 0 3px; color: #81928a; font-size: 13px; }
+    .table-panel { margin-top: 14px; }
+    .table-wrap { overflow-x: auto; margin: 0 -4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 760px; }
+    caption { text-align: left; color: var(--muted); font-size: 12px; padding: 0 4px 9px; }
+    th, td { padding: 9px 10px; text-align: right; border-top: 1px solid #edf2ef; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    th { color: #6e8279; font-weight: 650; font-size: 11.5px; }
+    th:first-child, td:first-child { text-align: left; padding-left: 4px; }
+    th:last-child, td:last-child { padding-right: 4px; }
+    tbody tr:first-child td { border-top: 0; }
+    tbody tr:hover td { background: #f8fbf9; }
+    .pair { display: inline-flex; align-items: baseline; gap: 5px; }
+    .pair b { font-weight: 700; color: #264338; }
+    .pair span { color: #8b9b94; font-size: 11px; }
+    .muted-zero { color: #acb9b3; }
+    .notes {
+      margin-top: 14px; padding: 18px 20px; border: 1px dashed #c9d9d0; border-radius: var(--radius);
+      background: rgba(249, 252, 250, .64);
+    }
+    .notes h2 { margin: 0 0 9px; font-size: 13px; letter-spacing: .01em; }
+    .notes ul { margin: 0; padding: 0 0 0 18px; color: #62766e; font-size: 12px; line-height: 1.8; }
+    .notes li + li { margin-top: 3px; }
+    .notes strong { color: #476157; font-weight: 650; }
+    footer {
+      width: min(1160px, calc(100% - 40px)); margin: 0 auto; padding: 2px 0 30px;
+      display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      color: #84948d; font-size: 11.5px;
+    }
+    [hidden] { display: none !important; }
+    @media (max-width: 980px) {
+      .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .split, .detail-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 680px) {
+      .topbar, main, footer { width: min(100% - 28px, 1160px); }
+      .topbar { padding: 16px 0; align-items: flex-start; }
+      .brand-sub { display: none; }
+      .top-links a { padding: 5px 7px; font-size: 12px; }
+      .hero { padding: 22px 0 20px; gap: 18px; }
+      .hero-meta { align-items: flex-start; }
+      .updated { text-align: left; }
+      .charts { grid-template-columns: 1fr; gap: 18px; }
+      .panel { padding: 16px; border-radius: 16px; }
+      .stat-card { min-height: 158px; padding: 17px 16px 14px; border-radius: 16px; }
+      .stat-foot { align-items: flex-start; flex-direction: column; gap: 3px; }
+      .stat-value strong { font-size: 32px; }
+      .range-tabs button { padding: 7px 11px; }
+      .controls-right { width: 100%; justify-content: space-between; }
+    }
+    @media (max-width: 440px) {
+      .cards { gap: 10px; }
+      .stat-card { min-height: 151px; }
+      .stat-value strong { font-size: 28px; }
+      .stat-label { font-size: 13px; }
+      .stat-tag { display: none; }
+      .top-links { gap: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <header class="topbar">
+    <a class="brand" href="/opub-analytics/" aria-label="opub 网站流量看板">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="brand-name">opub</span><span class="brand-sub">网站流量</span>
+    </a>
+    <nav class="top-links" aria-label="站点快捷入口">
+      <a href="/" target="_blank" rel="noopener">官网首页 <span aria-hidden="true">↗</span></a>
+      <a href="/autoclick/" target="_blank" rel="noopener">AutoClick 下载页 <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">SITE ANALYTICS / 本站统计</p>
+        <h1 id="page-title">网站流量看板</h1>
+        <p class="hero-copy">官网与 AutoClick 下载页的访问和下载情况，一处看清。</p>
+      </div>
+      <div class="hero-meta">
+        <span class="trust-pill"><span class="dot" aria-hidden="true"></span>第一方统计 · 无第三方脚本</span>
+        <span class="updated" id="updated">正在读取数据…</span>
+      </div>
+    </section>
+
+    <div class="controls" aria-label="统计范围">
+      <div class="range-tabs" role="group" aria-label="选择时间范围">
+        <button type="button" data-range="today" aria-pressed="false">今日</button>
+        <button type="button" data-range="7d" aria-pressed="true">近 7 天</button>
+        <button type="button" data-range="30d" aria-pressed="false">近 30 天</button>
+        <button type="button" data-range="all" aria-pressed="false">全部</button>
+      </div>
+      <div class="controls-right">
+        <span class="range-caption" id="range-caption">正在加载…</span>
+        <button type="button" class="refresh" id="refresh" aria-label="刷新数据">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.2 7.3A6.7 6.7 0 1 0 16.5 12"/><path d="M16.3 3.6v3.9h-3.9"/></svg>
+          刷新
+        </button>
+      </div>
+    </div>
+    <p class="notice" id="error" role="alert" hidden></p>
+
+    <section class="cards" id="cards" aria-label="关键指标">
+      <article class="stat-card stat-home">
+        <div class="stat-head"><span class="stat-label">官网首页</span><span class="stat-tag">PV / UV</span></div>
+        <div class="stat-value"><strong id="home-pv">—</strong><span>次浏览</span></div>
+        <div class="stat-foot"><span>独立访客</span><b><span id="home-uv">—</span> 位</b></div>
+      </article>
+      <article class="stat-card stat-autoclick">
+        <div class="stat-head"><span class="stat-label">AutoClick 下载页</span><span class="stat-tag">PV / UV</span></div>
+        <div class="stat-value"><strong id="autoclick-pv">—</strong><span>次浏览</span></div>
+        <div class="stat-foot"><span>独立访客</span><b><span id="autoclick-uv">—</span> 位</b></div>
+      </article>
+      <article class="stat-card stat-apk">
+        <div class="stat-head"><span class="stat-label">APK 下载</span><span class="stat-tag">DOWNLOADS</span></div>
+        <div class="stat-value"><strong id="apk-downloads">—</strong><span>次点击</span></div>
+        <div class="stat-foot"><span>统计范围</span><b>全部历史版本</b></div>
+      </article>
+      <article class="stat-card stat-all">
+        <div class="stat-head"><span class="stat-label">全部安装包下载</span><span class="stat-tag">APK + ZIP</span></div>
+        <div class="stat-value"><strong id="total-downloads">—</strong><span>次点击</span></div>
+        <div class="stat-foot"><span>ZIP 完整包</span><b><span id="zip-downloads">—</span> 次</b></div>
+      </article>
+    </section>
+
+    <section class="split" aria-label="趋势概览">
+      <div class="panel">
+        <div class="panel-head">
+          <div><h2>访问趋势</h2><p class="panel-kicker" id="pv-trend-sub">每日页面浏览量</p></div>
+          <div class="legend" aria-label="图例"><span><i class="lg-home"></i>官网首页</span><span><i class="lg-autoclick"></i>AutoClick 下载页</span></div>
+        </div>
+        <div class="charts">
+          <div>
+            <h3 class="chart-title">页面浏览（PV）</h3>
+            <div class="chart-wrap"><div class="chart-scroll" id="pv-chart"></div><div class="chart-empty" id="pv-empty" hidden>暂无浏览记录</div></div>
+          </div>
+          <div>
+            <h3 class="chart-title">下载点击</h3>
+            <div class="chart-wrap"><div class="chart-scroll" id="dl-chart"></div><div class="chart-empty" id="dl-empty" hidden>暂无下载记录</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <div><h2>页面明细</h2><p class="panel-kicker">各页面的浏览量与独立访客</p></div>
+        </div>
+        <div class="list" id="pages-list" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <div class="detail-grid">
+      <section class="panel" aria-labelledby="downloads-title">
+        <div class="panel-head">
+          <div><h2 id="downloads-title">下载明细</h2><p class="panel-kicker">按安装包文件统计下载点击</p></div>
+        </div>
+        <div class="list" id="downloads-list" aria-live="polite"></div>
+      </section>
+      <section class="panel" aria-labelledby="other-pages-title">
+        <div class="panel-head">
+          <div><h2 id="other-pages-title">内容页访问</h2><p class="panel-kicker">AutoClick 使用指南与隐私说明</p></div>
+        </div>
+        <div class="list" id="other-pages-list" aria-live="polite"></div>
+      </section>
+    </div>
+
+    <section class="panel table-panel" aria-labelledby="daily-title">
+      <div class="panel-head">
+        <div><h2 id="daily-title">按日明细</h2><p class="panel-kicker">日期为北京时间，最新日期排在前面</p></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <caption>卡片中的独立访客（UV）按所选时间范围去重；表格每行的 UV 仅代表当日去重访客。</caption>
+          <thead>
+            <tr>
+              <th scope="col">日期</th>
+              <th scope="col">官网首页 <span aria-hidden="true">PV / UV</span></th>
+              <th scope="col">AutoClick 下载页 <span aria-hidden="true">PV / UV</span></th>
+              <th scope="col">使用指南 PV</th>
+              <th scope="col">隐私说明 PV</th>
+              <th scope="col">APK 下载</th>
+              <th scope="col">ZIP 下载</th>
+            </tr>
+          </thead>
+          <tbody id="daily-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="notes" aria-labelledby="notes-title">
+      <h2 id="notes-title">统计口径</h2>
+      <ul>
+        <li><strong>页面浏览：</strong>浏览器加载官网或 AutoClick 页面并变为可见时记一次，刷新页面计一次；后台预加载、隐藏标签页切到前台后才计。仅统计 opub.cn 与 www.opub.cn，本看板自身不计入。</li>
+        <li><strong>下载次数：</strong>在 AutoClick 页面点击 APK 或 ZIP 下载链接时记一次；校验文件不计入。同一文件 1.5 秒内的连续误触只计一次。点击后浏览器是否完成下载，不在该指标范围内。</li>
+        <li><strong>独立访客：</strong>以 IP 与浏览器标识的加盐哈希近似去重，不保存原始 IP 或原始浏览器标识；同一网络下的不同访客、同一访客切换网络时可能合并或重复计数。</li>
+        <li><strong>过滤规则：</strong>忽略空标识、脚本客户端、常见爬虫与无头浏览器。无 JavaScript 的访问不会被本看板记录。</li>
+        <li><strong>数据范围：</strong>数据自 <span id="since">—</span>（北京时间）起由本站第一方接口累计。此前的 nginx 原始日志混有大量自动扫描和测试请求，未混入该统计。</li>
+      </ul>
+    </section>
+  </main>
+  <footer>
+    <span>opub.cn · 站点自有统计</span>
+    <span>数据仅保存在本站服务器 · 不使用第三方统计或 Cookie</span>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+      var state = {range: '7d', data: null, requestId: 0};
+      var numberFormat = new Intl.NumberFormat('zh-CN');
+      var RANGE_LABELS = {today: '今日', '7d': '近 7 天', '30d': '近 30 天', 'all': '全部'};
+      function $(id) { return document.getElementById(id); }
+      function fmt(n) { return numberFormat.format(Number(n) || 0); }
+      function text(id, value) { $(id).textContent = value; }
+      function shortDate(day) { return day.slice(5).replace('-', '/'); }
+      var FILE_INFO = {
+        'AutoClick-1.0.2-beta-offline.apk': ['1.0.2 内测版', 'APK 安装包'],
+        'AutoClick-1.0.2-beta.zip': ['1.0.2 内测版', 'ZIP 完整包'],
+        'AutoClick-1.0.1-offline.apk': ['1.0.1 正式版', 'APK 安装包'],
+        'AutoClick-1.0.1-offline.zip': ['1.0.1 正式版', 'ZIP 完整包']
+      };
+      function describeFile(item) {
+        var known = FILE_INFO[item.file];
+        if (known) return {title: known[0] + ' · ' + known[1], sub: item.file};
+        var match = /^AutoClick-(.+?)-offline\.(apk|zip)$/i.exec(item.file);
+        if (match) return {title: match[1] + ' · ' + (item.kind === 'apk' ? 'APK 安装包' : 'ZIP 完整包'), sub: item.file};
+        return {title: item.kind === 'apk' ? 'APK 安装包' : 'ZIP 完整包', sub: item.file};
+      }
+
+      function errorBox(message) {
+        var box = $('error');
+        if (!message) { box.hidden = true; box.textContent = ''; return; }
+        box.textContent = message;
+        box.hidden = false;
+      }
+
+      function setLoading(loading) {
+        $('cards').classList.toggle('is-loading', loading);
+        $('refresh').classList.toggle('is-loading', loading);
+        $('refresh').disabled = loading;
+      }
+
+      function renderChart(containerId, emptyId, rows, series) {
+        var container = $(containerId);
+        container.textContent = '';
+        var total = 0;
+        var max = 0;
+        rows.forEach(function (row) {
+          series.forEach(function (s) { var v = Number(row[s.key]) || 0; total += v; if (v > max) max = v; });
+        });
+        $(emptyId).hidden = total > 0;
+        if (!rows.length) return;
+        var plot = document.createElement('div');
+        plot.className = 'bar-plot';
+        plot.style.minWidth = Math.max(rows.length * 32, 260) + 'px';
+        rows.forEach(function (row, index) {
+          var col = document.createElement('div');
+          col.className = 'bar-col';
+          var tip = row.day;
+          series.forEach(function (s) { tip += ' · ' + s.label + ' ' + fmt(row[s.key]); });
+          col.title = tip;
+          var stack = document.createElement('div');
+          stack.className = 'bar-stack';
+          series.forEach(function (s) {
+            var v = Number(row[s.key]) || 0;
+            var bar = document.createElement('div');
+            bar.className = 'bar ' + s.cls;
+            bar.style.height = v ? Math.max(2, (v / Math.max(max, 1)) * 100) + '%' : '0';
+            bar.setAttribute('aria-hidden', 'true');
+            stack.appendChild(bar);
+          });
+          col.appendChild(stack);
+          var date = document.createElement('div');
+          date.className = 'bar-date';
+          var showEvery = rows.length > 16 ? 3 : (rows.length > 10 ? 2 : 1);
+          date.textContent = (index % showEvery === 0 || index === rows.length - 1) ? shortDate(row.day) : '';
+          col.appendChild(date);
+          plot.appendChild(col);
+        });
+        container.appendChild(plot);
+      }
+
+      function renderPages(pages) {
+        var list = $('pages-list');
+        list.textContent = '';
+        pages.filter(function (p) { return p.key === 'home' || p.key === 'autoclick'; }).forEach(function (p) {
+          var row = document.createElement('div');
+          row.className = 'list-row';
+          var main = document.createElement('div');
+          main.className = 'list-main';
+          var title = document.createElement('div');
+          title.className = 'list-title';
+          title.textContent = p.label;
+          var sub = document.createElement('div');
+          sub.className = 'list-sub';
+          sub.textContent = 'opub.cn' + p.path;
+          main.appendChild(title); main.appendChild(sub);
+          var metrics = document.createElement('div');
+          metrics.className = 'list-metrics';
+          var strong = document.createElement('b'); strong.textContent = fmt(p.pv);
+          var pv = document.createElement('span'); pv.textContent = 'PV';
+          var uv = document.createElement('span'); uv.textContent = '· ' + fmt(p.uv) + ' 位访客';
+          metrics.appendChild(strong); metrics.appendChild(pv); metrics.appendChild(uv);
+          row.appendChild(main); row.appendChild(metrics);
+          list.appendChild(row);
+        });
+      }
+
+      function renderOtherPages(pages) {
+        var list = $('other-pages-list');
+        list.textContent = '';
+        pages.filter(function (p) { return p.key === 'autoclick_guide' || p.key === 'autoclick_privacy'; }).forEach(function (p) {
+          var row = document.createElement('div');
+          row.className = 'list-row';
+          var main = document.createElement('div');
+          main.className = 'list-main';
+          var title = document.createElement('div'); title.className = 'list-title'; title.textContent = p.label;
+          var sub = document.createElement('div'); sub.className = 'list-sub'; sub.textContent = p.path;
+          main.appendChild(title); main.appendChild(sub);
+          var metrics = document.createElement('div'); metrics.className = 'list-metrics';
+          var strong = document.createElement('b'); strong.textContent = fmt(p.pv);
+          var unit = document.createElement('span'); unit.textContent = 'PV';
+          var spacer = document.createElement('span'); spacer.textContent = '· ' + fmt(p.uv) + ' 位访客';
+          metrics.appendChild(strong); metrics.appendChild(unit); metrics.appendChild(spacer);
+          row.appendChild(main); row.appendChild(metrics);
+          list.appendChild(row);
+        });
+      }
+
+      function renderDownloads(items) {
+        var list = $('downloads-list');
+        list.textContent = '';
+        if (!items.length) {
+          var empty = document.createElement('div'); empty.className = 'empty';
+          empty.textContent = '所选时间范围内还没有下载点击记录。';
+          list.appendChild(empty);
+          return;
+        }
+        items.forEach(function (item) {
+          var info = describeFile(item);
+          var row = document.createElement('div');
+          row.className = 'list-row download-item';
+          var left = document.createElement('div'); left.className = 'download-left';
+          var badge = document.createElement('span'); badge.className = 'file-badge ' + (item.kind === 'apk' ? 'badge-apk' : 'badge-zip'); badge.textContent = item.kind.toUpperCase();
+          var main = document.createElement('div'); main.className = 'list-main';
+          var title = document.createElement('div'); title.className = 'list-title'; title.textContent = info.title;
+          var sub = document.createElement('div'); sub.className = 'list-sub'; sub.textContent = info.sub;
+          main.appendChild(title); main.appendChild(sub); left.appendChild(badge); left.appendChild(main);
+          var metrics = document.createElement('div'); metrics.className = 'list-metrics';
+          var strong = document.createElement('b'); strong.textContent = fmt(item.count);
+          var unit = document.createElement('span'); unit.textContent = '次';
+          metrics.appendChild(strong); metrics.appendChild(unit);
+          row.appendChild(left); row.appendChild(metrics); list.appendChild(row);
+        });
+      }
+
+      function pairCell(pv, uv) {
+        var td = document.createElement('td');
+        var wrap = document.createElement('span'); wrap.className = 'pair';
+        var a = document.createElement('b'); a.textContent = fmt(pv);
+        var slash = document.createElement('span'); slash.textContent = '/';
+        var b = document.createElement('span'); b.textContent = fmt(uv);
+        wrap.appendChild(a); wrap.appendChild(slash); wrap.appendChild(b); td.appendChild(wrap);
+        return td;
+      }
+      function numberCell(value) {
+        var td = document.createElement('td');
+        if (!value) { td.className = 'muted-zero'; td.textContent = '0'; }
+        else td.textContent = fmt(value);
+        return td;
+      }
+      function renderDaily(rows) {
+        var body = $('daily-body');
+        body.textContent = '';
+        rows.slice().reverse().forEach(function (row) {
+          var tr = document.createElement('tr');
+          var date = document.createElement('td'); date.textContent = row.day;
+          tr.appendChild(date);
+          tr.appendChild(pairCell(row.home_pv, row.home_uv));
+          tr.appendChild(pairCell(row.autoclick_pv, row.autoclick_uv));
+          tr.appendChild(numberCell(row.guide_pv));
+          tr.appendChild(numberCell(row.privacy_pv));
+          tr.appendChild(numberCell(row.downloads_apk));
+          tr.appendChild(numberCell(row.downloads_zip));
+          body.appendChild(tr);
+        });
+      }
+
+      function render(data) {
+        state.data = data;
+        var t = data.totals;
+        text('home-pv', fmt(t.home_pv)); text('home-uv', fmt(t.home_uv));
+        text('autoclick-pv', fmt(t.autoclick_pv)); text('autoclick-uv', fmt(t.autoclick_uv));
+        text('apk-downloads', fmt(t.downloads_apk));
+        text('total-downloads', fmt(t.downloads));
+        text('zip-downloads', fmt(t.downloads_zip));
+        text('range-caption', data.range.label + ' · ' + data.range.from + (data.range.from === data.range.to ? '' : ' 至 ' + data.range.to));
+        text('since', data.since);
+        text('updated', '更新于 ' + data.generated_at.slice(11, 19) + ' · 北京时间（UTC+8）');
+        renderChart('pv-chart', 'pv-empty', data.daily, [
+          {key: 'home_pv', label: '官网首页', cls: 'bar-home'},
+          {key: 'autoclick_pv', label: 'AutoClick 下载页', cls: 'bar-autoclick'}
+        ]);
+        renderChart('dl-chart', 'dl-empty', data.daily, [
+          {key: 'downloads_apk', label: 'APK', cls: 'bar-apk'},
+          {key: 'downloads_zip', label: 'ZIP', cls: 'bar-zip'}
+        ]);
+        renderPages(data.pages);
+        renderOtherPages(data.pages);
+        renderDownloads(data.downloads_by_file);
+        renderDaily(data.daily);
+      }
+
+      function load() {
+        var requestId = ++state.requestId;
+        setLoading(true);
+        errorBox('');
+        fetch('api/stats?range=' + encodeURIComponent(state.range), {cache: 'no-store', credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+          .then(function (response) {
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            return response.json();
+          })
+          .then(function (data) {
+            if (requestId !== state.requestId) return;
+            render(data);
+          })
+          .catch(function () {
+            if (requestId !== state.requestId) return;
+            errorBox('读取统计数据失败，请稍后点击“刷新”重试。');
+            if (!state.data) text('range-caption', '加载失败');
+          })
+          .then(function () {
+            if (requestId === state.requestId) setLoading(false);
+          });
+      }
+
+      Array.prototype.forEach.call(document.querySelectorAll('[data-range]'), function (button) {
+        button.addEventListener('click', function () {
+          var range = button.getAttribute('data-range');
+          if (range === state.range) return;
+          state.range = range;
+          Array.prototype.forEach.call(document.querySelectorAll('[data-range]'), function (b) {
+            b.setAttribute('aria-pressed', b === button ? 'true' : 'false');
+          });
+          load();
+        });
+      });
+      $('refresh').addEventListener('click', load);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && state.data === null) load();
+      });
+      var initial = '';
+      try { initial = new URLSearchParams(location.search).get('range') || ''; } catch (ignore) {}
+      if (initial && Object.prototype.hasOwnProperty.call(RANGE_LABELS, initial)) {
+        state.range = initial;
+        Array.prototype.forEach.call(document.querySelectorAll('[data-range]'), function (b) {
+          b.setAttribute('aria-pressed', b.getAttribute('data-range') === initial ? 'true' : 'false');
+        });
+      }
+      load();
+      setInterval(function () { if (!document.hidden) load(); }, 60000);
+    })();
+  </script>
+</body>
+</html>

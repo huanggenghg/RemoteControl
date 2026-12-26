@@ -1,0 +1,23 @@
+[Unit]
+Description=opub.cn first-party website analytics
+After=network.target
+
+[Service]
+Type=simple
+User=opub-analytics
+Group=opub-analytics
+WorkingDirectory=/opt/opub-analytics
+ExecStart=/usr/bin/python3 /opt/opub-analytics/server.py --host 127.0.0.1 --port 8014 --db /var/lib/opub-analytics/analytics.sqlite3 --secret-file /var/lib/opub-analytics/secret --dashboard /opt/opub-analytics/dashboard.html
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/opub-analytics
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_UNIX
+
+[Install]
+WantedBy=multi-user.target
